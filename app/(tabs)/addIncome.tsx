@@ -4,6 +4,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import SuccessToast from "@/components/SuccessToast";
+import WarningToast from "@/components/WarningToast";
+import AlertToast from "@/components/AlertToast";
 
 import {
   KeyboardAvoidingView,
@@ -31,6 +34,11 @@ export default function AddIncomeScreen() {
 
   const [incomeCategories, setIncomeCategories] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
+
+//   success, warning, and alert states displayed to the user after saving income
+  const [successToastVisible, setSuccessToastVisible] = useState(false);
+  const [warningMessage, setWarningMessage] = useState("");
+  const [alertMessage, setAlertMessage] = useState("");
 
   const { user } = useAuth();
 
@@ -66,24 +74,15 @@ export default function AddIncomeScreen() {
 
     if (!amount.trim()) {
       console.log("Amount required");
+      setWarningMessage("Please enter an amount");
       return;
     }
 
     if (!selectedCategory) {
       console.log("Category required");
+      setWarningMessage("Please enter income category");
       return;
     }
-
-
-    console.log("==========================");
-    console.log("Saving income:", {
-      userId: user?.id,
-      categoryId: selectedCategory.id,
-      amount: parseFloat(amount),
-      description: label,
-      note: note.trim(),
-    });
-    console.log("==========================");
 
     const { data, error } = await supabase
       .from("bgtr_transactions")
@@ -101,8 +100,8 @@ export default function AddIncomeScreen() {
 
 
     if (error) {
-
       console.error("Error saving income:", error);
+      setAlertMessage("Failed to save income");
       return;
 
     }
@@ -110,7 +109,11 @@ export default function AddIncomeScreen() {
 
     console.log("Income saved:", data);
 
-    router.back();
+    setSuccessToastVisible(true);
+
+    setTimeout(() => {
+    setSuccessToastVisible  (false);
+    }, 4500);
 
   };
 
@@ -432,7 +435,29 @@ export default function AddIncomeScreen() {
       </Modal>
 
 
+         {
+                successToastVisible && (
+                    <SuccessToast message="Income added successfully" />
+                )
+            
+              }
+              {
+                warningMessage !== "" && (
+                    <WarningToast
+                    message={warningMessage}
+                    onClose={() => setWarningMessage("")}
+                    />
+                )
+                }
 
+                {
+                alertMessage !== "" && (
+                    <AlertToast
+                    message={alertMessage}
+                    onClose={() => setAlertMessage("")}
+                    />
+                )
+                }
 
     </SafeAreaView>
 

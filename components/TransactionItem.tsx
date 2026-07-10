@@ -79,7 +79,7 @@ export const TransactionItem = ({
         <Body size="md" weight="semibold" color={amountColor}>
           {amountPrefix}MWK {transaction.amount.toLocaleString()}
         </Body>
-        <Label color={Colors.text.light}>{formatDate(transaction.date)}</Label>
+        <Label color={Colors.text.light}>{formatDate(transaction.transaction_date)}</Label>
       </View>
     </TouchableOpacity>
   );

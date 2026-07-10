@@ -4,19 +4,13 @@ import { BorderRadius, Colors, Shadows, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
-import {
-  ImageBackground,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useState, useEffect } from "react";
+import {supabase} from "@/lib/supabase";
+import { ImageBackground,Modal,Pressable,ScrollView,StyleSheet,Text,TouchableOpacity,View,} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+
+// ==========================================================================
 interface QuickActionProps {
   iconName: React.ComponentProps<typeof Ionicons>["name"];
   label: string;
@@ -47,6 +41,7 @@ const QuickActionButton = ({
     </Label>
   </TouchableOpacity>
 );
+// =========================================================================
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -55,7 +50,6 @@ function getGreeting() {
   return "Good evening,";
 }
 
-// Placeholder online background for the analysis card.
 // Swap for a branded asset (e.g. require("@/assets/images/analysis-bg.png")) later.
 const ANALYSIS_BG_URL = "https://picsum.photos/seed/budgtr-analysis/800/400";
 
@@ -63,11 +57,13 @@ export default function DashboardScreen() {
   const { user, signOut } = useAuth();
   const [menuVisible, setMenuVisible] = useState(false);
   const [userName] = useState("User");
-  const [totalBalance] = useState(0);
-  const [totalIncome] = useState(0);
-  const [totalExpenses] = useState(0);
-  const [recentTransactions] = useState<any[]>([]);
+  const [totalBalance, setTotalBalance] = useState(0);
+  const [totalIncome, setTotalIncome] = useState(0);
+  const [totalExpenses, setTotalExpenses] = useState(0);
+  const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
 
+
+// ==========================================================================
   const handleViewProfile = () => {
     setMenuVisible(false);
   };
@@ -76,6 +72,49 @@ export default function DashboardScreen() {
     setMenuVisible(false);
     await signOut();
   };
+// =========================================================================
+
+  const calculateTotalBalance = async() => {
+    // Fetch total income and expenses from the database
+
+    if(!user) return;
+  
+    const { data, error } = await supabase
+      .from("bgtr_transactions")
+      .select("type, amount, id, transaction_date, description")
+      .eq("user_id", user?.id);
+
+    if (error) {
+      console.error("Error fetching transactions:", error);
+      return;
+    }
+
+    const income = data.filter((t) => t.type === "income");
+    const expenses = data.filter((t) => t.type === "expense");
+
+    console.log("Income transactions:", income);
+    console.log("Expense transactions:", expenses);
+
+    const totalIncome = income.reduce((sum, t) => sum + t.amount, 0);
+    const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
+
+    console.log("Total Income:", totalIncome);
+    console.log("Total Expenses:", totalExpenses);
+    console.log("Total Balance:", totalIncome - totalExpenses);
+
+    setTotalIncome(totalIncome);
+    setTotalExpenses(totalExpenses);
+    setTotalBalance(totalIncome - totalExpenses);
+
+    // update recent transactions
+    setRecentTransactions(data.slice(0,5)); // Get the last 5 transactions
+
+  }
+
+  useEffect(()=>{
+      calculateTotalBalance(); 
+  }, [user])
+
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>

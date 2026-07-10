@@ -2,8 +2,8 @@ import { Body, Heading, Label } from "@/components/Text";
 import { TransactionItem } from "@/components/TransactionItem";
 import { BorderRadius, Colors, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useState, useEffect, useCallback } from "react";
 import {
   Modal,
   Pressable,
@@ -13,17 +13,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-type Transaction = {
-  id: string;
-  label: string;
-  category: string;
-  amount: number;
-  type: "income" | "expense";
-  date: string;
-  icon: string;
-  color: string;
-};
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/AuthContext";
+import { Transaction } from "@/data/types";
 
 const MONTHS = [
   "Jan 2026",
@@ -66,12 +58,67 @@ const formatDateLabel = (dateStr: string) => {
 };
 
 export default function TransactionsScreen() {
-  const [monthIndex, setMonthIndex] = useState(5); // June 2026
+  const [monthIndex, setMonthIndex] = useState(6); // July 2026 (current month)
   const currentMonth = MONTHS[monthIndex];
-  const [transactions] = useState<Transaction[]>([]);
-  const [totalIncome] = useState(0);
-  const [totalExpenses] = useState(0);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [totalIncome, setTotalIncome] = useState(0);
+  const [totalExpenses, setTotalExpenses] = useState(0);
   const [fabMenuVisible, setFabMenuVisible] = useState(false);
+  const { user } = useAuth();
+
+  const fetchTransactions = async () => {
+    if (!user) return;
+    
+    // Month starts at 0 for Jan, monthIndex is 0 for Jan.
+    const startDate = new Date(2026, monthIndex, 1).toISOString();
+    const endDate = new Date(2026, monthIndex + 1, 0, 23, 59, 59).toISOString();
+
+    const { data, error } = await supabase
+      .from("bgtr_transactions")
+      .select(`
+        *,
+        bgtr_categories(name)
+      `)
+      .eq("user_id", user.id)
+      .gte("transaction_date", startDate)
+      .lte("transaction_date", endDate)
+      .order("transaction_date", { ascending: false });
+
+    if (error) {
+      console.error("Error fetching transactions:", error);
+      return;
+    }
+
+    let income = 0;
+    let expenses = 0;
+
+    const formatted: Transaction[] = (data || []).map(row => {
+      if (row.type === "income") income += row.amount;
+      if (row.type === "expense") expenses += row.amount;
+
+      const dateStr = row.transaction_date.split("T")[0];
+
+      return {
+        id: row.id,
+        label: row.description || "Transaction",
+        category: row.bgtr_categories?.name || "Uncategorized",
+        amount: row.amount,
+        type: row.type,
+        date: dateStr,
+        transaction_date: row.transaction_date,
+      };
+    });
+
+    setTransactions(formatted);
+    setTotalIncome(income);
+    setTotalExpenses(expenses);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchTransactions();
+    }, [user, monthIndex])
+  );
 
   const groupedTransactions = groupTransactionsByDate(transactions);
 

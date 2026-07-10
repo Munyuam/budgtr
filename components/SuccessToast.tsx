@@ -44,29 +44,29 @@ return (
 const styles = StyleSheet.create({
 
 container:{
-position:"absolute",
-bottom:30,
-left:20,
-right:20,
+    position:"absolute",
+    bottom:30,
+    left:20,
+    right:20,
 
-backgroundColor:"#ecfdf5",
+    backgroundColor:"#ecfdf5",
 
-padding:15,
-borderRadius:12,
+    padding:15,
+    borderRadius:12,
 
-flexDirection:"row",
-alignItems:"center",
+    flexDirection:"row",
+    alignItems:"center",
 
-gap:10,
+    gap:10,
 
-elevation:5,
+    elevation:5,
 
 },
 
 text:{
-fontSize:15,
-color:"#166534",
-fontWeight:"600",
+    fontSize:15,
+    color:"#166534",
+    fontWeight:"600",
 }
 
 });

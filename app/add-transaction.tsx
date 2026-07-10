@@ -4,6 +4,7 @@ import { BorderRadius, Colors, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+import SuccessToast from "@/components/SuccessToast";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -91,6 +92,7 @@ export default function AddTransactionScreen() {
   const [labelText, setLabelText] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("1");
   const [note, setNote] = useState("");
+  const [showToast, setShowToast] = useState(false);
 
   const chips = isIncome ? INCOME_CATEGORY_CHIPS : CATEGORY_CHIPS;
 
@@ -119,7 +121,16 @@ export default function AddTransactionScreen() {
         icon,
         color,
       });
-      router.back();
+      
+      if (isIncome) {
+        setShowToast(true);
+        setTimeout(() => {
+          setShowToast(false);
+          router.back();
+        }, 1500);
+      } else {
+        router.back();
+      }
     } catch (error) {
       console.error("Error saving transaction:", error);
     }
@@ -306,6 +317,7 @@ export default function AddTransactionScreen() {
             style={styles.saveButton}
           />
         </View>
+        {showToast && <SuccessToast message="Income saved successfully" />}
       </SafeAreaView>
     </KeyboardAvoidingView>
   );

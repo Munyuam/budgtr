@@ -2,7 +2,12 @@ import { Body, Heading, Label } from "@/components/Text";
 import { BorderRadius, Colors, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
+import SuccessToast from "@/components/SuccessToast";
+import WarningToast from "@/components/WarningToast";
+import AlertToast from "@/components/AlertToast";
+
 import {
   KeyboardAvoidingView,
   Modal,
@@ -17,38 +22,94 @@ import {
   View,
 } from "react-native";
 
-const EXPENSE_LABELS = [
-  "Food",
-  "Rent",
-  "Transport",
-  "Utilities",
-  "Health",
-  "Entertainment",
-  "Other",
-];
+import { useAuth } from "@/context/AuthContext";
 
 export default function AddExpenseScreen() {
   const [amount, setAmount] = useState("");
-  const [label, setLabel] = useState("");
+  const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
   const [otherLabel, setOtherLabel] = useState("");
   const [labelPickerVisible, setLabelPickerVisible] = useState(false);
 
-  const handleSave = () => {
-    const finalLabel = label === "Other" ? otherLabel.trim() : label;
+  const [expenseCategories, setExpenseCategories] = useState<any[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<any>(null);
+
+  const [successToastVisible, setSuccessToastVisible] = useState(false);
+  const [warningMessage, setWarningMessage] = useState("");
+  const [alertMessage, setAlertMessage] = useState("");
+
+  const { user } = useAuth();
+
+  useEffect(() => {
+      fetchCategories();
+    }, []);
+  
+
+  const fetchCategories = async () => {
+
+    const { data, error } = await supabase
+      .from("bgtr_categories")
+      .select("*")
+      .eq("type", "expense");
+
+
+    if (error) {
+      console.error("Error fetching categories:", error);
+      return;
+    }
+
+
+    setExpenseCategories(data || []);
+
+    console.log("Expense categories:", data);
+  };
+
+
+  const handleSave = async () => {
+    const finalCategory = category === "Other" ? otherLabel.trim() : category;
+
 
     if (!amount.trim()) {
-      // TODO: surface a validation error in the UI
+      setWarningMessage("Please enter an amount");
       return;
     }
-    if (!finalLabel) {
-      // TODO: surface a validation error in the UI
+    
+    if (!finalCategory) {
+      setWarningMessage("Please enter category")
       return;
     }
 
-    // TODO: send { amount, label: finalLabel, note } to Supabase (bgtr_transactions)
+    const { data, error } = await supabase
+          .from("bgtr_transactions")
+          .insert([
+            {
+              user_id: user?.id,
+              category_id: selectedCategory?.id,
+              type: "expense",
+              amount: parseFloat(amount),
+              description: note.trim(),
+              transaction_date: new Date().toISOString(),
+            },
+          ]);
+    
+    
+    
+        if (error) {
+          console.error("Error saving expense:", error);
+          setAlertMessage("Failed to save expense");
+          return;
+    
+        }
+    
+    
+        console.log("Expense saved:", data);
+    
+        setSuccessToastVisible(true);
+    
+        setTimeout(() => {
+        setSuccessToastVisible  (false);
+        }, 4500);
 
-    router.back();
   };
 
   return (
@@ -77,6 +138,11 @@ export default function AddExpenseScreen() {
           <View style={styles.card}>
             <Label weight="semibold" color={Colors.text.primary}>
               Amount
+
+                 <Label color={Colors.status.danger}>
+                   *
+                 </Label>
+
             </Label>
             <TextInput
               style={styles.input}
@@ -92,7 +158,12 @@ export default function AddExpenseScreen() {
               color={Colors.text.primary}
               style={styles.fieldLabel}
             >
-              Label
+              Category
+
+                <Label color={Colors.status.danger}>
+                  *
+                </Label>
+            
             </Label>
             <TouchableOpacity
               style={styles.input}
@@ -102,11 +173,11 @@ export default function AddExpenseScreen() {
               <View style={styles.dropdownRow}>
                 <Text
                   style={{
-                    color: label ? Colors.text.primary : Colors.text.light,
+                    color: category ? Colors.text.primary : Colors.text.light,
                     fontFamily: "Inter_400Regular",
                   }}
                 >
-                  {label || "Select a label"}
+                  {category || "Select a category"}
                 </Text>
                 <Ionicons
                   name="chevron-down"
@@ -116,14 +187,14 @@ export default function AddExpenseScreen() {
               </View>
             </TouchableOpacity>
 
-            {label === "Other" && (
+            {category === "Other" && (
               <>
                 <Label
                   weight="semibold"
                   color={Colors.text.primary}
                   style={styles.fieldLabel}
                 >
-                  Specify label
+                  Specify category
                 </Label>
                 <TextInput
                   style={styles.input}
@@ -177,33 +248,100 @@ export default function AddExpenseScreen() {
               color={Colors.text.primary}
               style={styles.pickerTitle}
             >
-              Select a label
+              Select a category
             </Label>
-            {EXPENSE_LABELS.map((option) => (
-              <TouchableOpacity
-                key={option}
+
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={styles.categoryScroll}
+            >
+
+            {expenseCategories.map((category) => (
+
+            <TouchableOpacity
+
+                key={category.id}
+
                 style={styles.pickerItem}
+
                 onPress={() => {
-                  setLabel(option);
-                  if (option !== "Other") setOtherLabel("");
-                  setLabelPickerVisible(false);
+
+                setSelectedCategory(category);
+
+                setCategory(category.name);
+
+                setLabelPickerVisible(false);
+
                 }}
-              >
+
+            >
+
+
                 <Body
-                  size="md"
-                  color={label === option ? Colors.accent : Colors.text.primary}
-                  weight={label === option ? "semibold" : "regular"}
+                size="md"
+                color={
+                    selectedCategory?.id === category.id
+                    ? Colors.accent
+                    : Colors.text.primary
+                }
+                weight={
+                    selectedCategory?.id === category.id
+                    ? "semibold"
+                    : "regular"
+                }
                 >
-                  {option}
+
+                {category.name}
+
                 </Body>
-                {label === option && (
-                  <Ionicons name="checkmark" size={18} color={Colors.accent} />
-                )}
-              </TouchableOpacity>
+
+
+
+                {
+                selectedCategory?.id === category.id && (
+
+                    <Ionicons
+                    name="checkmark"
+                    size={18}
+                    color={Colors.accent}
+                    />
+
+                )
+                }
+
+
+            </TouchableOpacity>
+
             ))}
+
+            </ScrollView>
           </View>
         </Pressable>
       </Modal>
+
+      {
+        successToastVisible && (
+            <SuccessToast message="Expense added successfully" />
+        )
+    
+      }
+     {
+     warningMessage !== "" && (
+        <WarningToast
+        message={warningMessage}
+        onClose={() => setWarningMessage("")}
+        />
+    )
+    }
+
+    {
+    alertMessage !== "" && (
+        <AlertToast
+        message={alertMessage}
+        onClose={() => setAlertMessage("")}
+        />
+    )
+    }
     </SafeAreaView>
   );
 }
@@ -274,14 +412,16 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.3)",
     justifyContent: "flex-end",
   },
-  pickerContainer: {
-    backgroundColor: Colors.surface,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderTopRightRadius: BorderRadius.xl,
-    paddingHorizontal: Spacing["2xl"],
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing["3xl"],
-  },
+  pickerContainer:{
+  backgroundColor:Colors.surface,
+  borderTopLeftRadius:BorderRadius.xl,
+  borderTopRightRadius:BorderRadius.xl,
+  paddingHorizontal:Spacing["2xl"],
+  paddingTop:Spacing.lg,
+  paddingBottom:Spacing["3xl"],
+
+  maxHeight:"70%",
+},
   pickerTitle: {
     marginBottom: Spacing.md,
     textAlign: "center",
@@ -294,4 +434,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.divider,
   },
+
+categoryScroll:{
+    maxHeight:400,
+ },
+
 });
