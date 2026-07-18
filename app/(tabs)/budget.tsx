@@ -20,22 +20,44 @@ import { useAuth } from "@/context/AuthContext";
 type IoniconsName = React.ComponentProps<typeof Ionicons>["name"];
 
 const CATEGORY_ICONS: Record<string, IoniconsName> = {
-  "Food & Dining": "restaurant-outline",
-  Transportation: "car-outline",
-  Entertainment: "game-controller-outline",
+  Food: "restaurant-outline",
+  Rent: "home-outline",
+  Transport: "car-outline",
   Utilities: "bulb-outline",
-  "Health & Fitness": "fitness-outline",
+  Health: "medkit-outline",
+  Entertainment: "game-controller-outline",
+  Education: "school-outline",
   Shopping: "bag-outline",
+  Internet: "wifi-outline",
+  Phone: "call-outline",
+  Fuel: "flame-outline",
+  Travel: "airplane-outline",
+  Insurance: "shield-checkmark-outline",
+  "Personal Care": "sparkles-outline",
+  Clothing: "shirt-outline",
+  "Home Maintenance": "hammer-outline",
+  Taxes: "receipt-outline",
   Other: "ellipsis-horizontal-outline",
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
-  "Food & Dining": "#FF9800",
-  Transportation: "#2196F3",
-  Entertainment: "#E91E63",
+  Food: "#FF9800",
+  Rent: "#3F51B5",
+  Transport: "#2196F3",
   Utilities: "#9C27B0",
-  "Health & Fitness": "#4CAF50",
+  Health: "#4CAF50",
+  Entertainment: "#E91E63",
+  Education: "#00BCD4",
   Shopping: "#FF5722",
+  Internet: "#009688",
+  Phone: "#795548",
+  Fuel: "#F44336",
+  Travel: "#03A9F4",
+  Insurance: "#607D8B",
+  "Personal Care": "#EC407A",
+  Clothing: "#8BC34A",
+  "Home Maintenance": "#FFC107",
+  Taxes: "#616161",
   Other: "#607D8B",
 };
 
@@ -127,61 +149,46 @@ const BudgetCard = ({ budget }: BudgetCardProps) => {
 export default function BudgetScreen() {
   const [budgets, setBudgets] = useState<any[]>([]);
   const [addBudgetVisible, setAddBudgetVisible] = useState(false);
-  const [budgetCategory, setBudgetCategory] = useState("Food & Dining");
+  const [budgetCategory, setBudgetCategory] = useState("");
+  const [budgetCategoryId, setBudgetCategoryId] = useState<string | null>(null);
   const [budgetAmount, setBudgetAmount] = useState("");
   const [budgetError, setBudgetError] = useState("");
   const { user } = useAuth();
 
-  const fetchBudgetsData = async () => {
-    if (!user) return;
-    
-    const { data: budgetData, error: budgetError } = await supabase
-      .from("bgtr_budgets")
+  // Category dropdown state
+  const [expenseCategories, setExpenseCategories] = useState<any[]>([]);
+  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
+
+  const fetchCategories = async () => {
+    const { data, error } = await supabase
+      .from("bgtr_categories")
       .select("*")
-      .eq("user_id", user.id);
+      .eq("type", "expense");
 
-    if (budgetError) {
-      console.error("Error fetching budgets:", budgetError);
+    if (error) {
+      console.error("Error fetching categories:", error);
       return;
     }
 
-    // June 2026 for now, as in the UI
-    const startDate = new Date(2026, 5, 1).toISOString();
-    const endDate = new Date(2026, 6, 0, 23, 59, 59).toISOString();
-
-    const { data: txData, error: txError } = await supabase
-      .from("bgtr_transactions")
-      .select("amount, bgtr_categories(name)")
-      .eq("user_id", user.id)
-      .eq("type", "expense")
-      .gte("transaction_date", startDate)
-      .lte("transaction_date", endDate);
-
-    if (txError) {
-      console.error("Error fetching transactions for budget:", txError);
-      return;
-    }
-
-    const spentByCategory: Record<string, number> = {};
-    txData?.forEach((tx: any) => {
-      const catName = tx.bgtr_categories?.name || "Uncategorized";
-      if (!spentByCategory[catName]) spentByCategory[catName] = 0;
-      spentByCategory[catName] += tx.amount;
-    });
-
-    const formattedBudgets = (budgetData || []).map(b => ({
-      id: b.id,
-      category: b.category,
-      budgeted: b.budgeted,
-      spent: spentByCategory[b.category] || 0,
-    }));
-
-    setBudgets(formattedBudgets);
+    setExpenseCategories(data || []);
   };
 
   useEffect(() => {
-    fetchBudgetsData();
-  }, [user]);
+    fetchCategories();
+  }, []);
+
+  // Default to the first category once categories load, if nothing selected yet
+  useEffect(() => {
+    if (expenseCategories.length > 0 && !budgetCategory) {
+      setBudgetCategory(expenseCategories[0].name);
+      setBudgetCategoryId(expenseCategories[0].id);
+    }
+  }, [expenseCategories]);
+
+  const filteredCategories = expenseCategories.filter((cat) =>
+    cat.name.toLowerCase().includes(categorySearch.toLowerCase())
+  );
 
   const handleAddBudget = async () => {
     const amountValue = parseFloat(budgetAmount);
@@ -189,12 +196,16 @@ export default function BudgetScreen() {
       setBudgetError("Please enter a valid amount.");
       return;
     }
+    if (!budgetCategoryId) {
+      setBudgetError("Please select a category.");
+      return;
+    }
     if (!user) return;
 
     const { error } = await supabase.from("bgtr_budgets").insert({
       user_id: user.id,
-      category: budgetCategory,
-      budgeted: amountValue,
+      category_id: budgetCategoryId,
+      budgeted_amount: amountValue,
     });
 
     if (error) {
@@ -203,12 +214,17 @@ export default function BudgetScreen() {
       return;
     }
 
-    await fetchBudgetsData();
+    await fetchCategories();
     setAddBudgetVisible(false);
     setBudgetAmount("");
-    setBudgetCategory("Food & Dining");
+    setBudgetCategory(expenseCategories[0]?.name || "");
+    setBudgetCategoryId(expenseCategories[0]?.id || null);
     setBudgetError("");
+    setCategoryDropdownOpen(false);
+    setCategorySearch("");
   };
+
+  const 
 
   const totalBudgeted = budgets.reduce((sum, b) => sum + b.budgeted, 0);
   const totalSpent = budgets.reduce((sum, b) => sum + b.spent, 0);
@@ -354,7 +370,10 @@ export default function BudgetScreen() {
           style={styles.modalKeyboardView}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
-          <Pressable style={styles.modalOverlay} onPress={() => setAddBudgetVisible(false)}>
+          <Pressable
+            style={styles.modalOverlay}
+            onPress={() => setAddBudgetVisible(false)}
+          >
             <Pressable style={styles.modalCard} onPress={() => {}}>
               <View style={styles.modalHeader}>
                 <Heading size="md" weight="semibold">
@@ -365,31 +384,106 @@ export default function BudgetScreen() {
                 </TouchableOpacity>
               </View>
 
-              <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
+              <Label
+                weight="semibold"
+                color={Colors.text.primary}
+                style={styles.modalFieldLabel}
+              >
                 Category
               </Label>
-              <View style={styles.typeRow}>
-                {Object.keys(CATEGORY_ICONS).map((cat) => (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[
-                      styles.typeBtn,
-                      budgetCategory === cat && styles.typeBtnActive,
-                    ]}
-                    onPress={() => setBudgetCategory(cat)}
-                  >
-                    <Body
-                      size="sm"
-                      weight="semibold"
-                      color={budgetCategory === cat ? Colors.text.inverse : Colors.text.primary}
-                    >
-                      {cat}
-                    </Body>
-                  </TouchableOpacity>
-                ))}
-              </View>
 
-              <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
+              {/* Dropdown trigger */}
+              <TouchableOpacity
+                style={styles.dropdownTrigger}
+                onPress={() => setCategoryDropdownOpen((prev) => !prev)}
+              >
+                <View style={styles.dropdownTriggerLeft}>
+                  <Ionicons
+                    name={
+                      CATEGORY_ICONS[budgetCategory] ||
+                      "ellipsis-horizontal-outline"
+                    }
+                    size={18}
+                    color={CATEGORY_COLORS[budgetCategory] || Colors.accent}
+                  />
+                  <Body size="md">{budgetCategory || "Select category"}</Body>
+                </View>
+                <Ionicons
+                  name={categoryDropdownOpen ? "chevron-up" : "chevron-down"}
+                  size={18}
+                  color={Colors.text.secondary}
+                />
+              </TouchableOpacity>
+
+              {/* Dropdown panel with search */}
+              {categoryDropdownOpen && (
+                <View style={styles.dropdownPanel}>
+                  <View style={styles.dropdownSearchRow}>
+                    <Ionicons
+                      name="search-outline"
+                      size={16}
+                      color={Colors.text.light}
+                    />
+                    <TextInput
+                      style={styles.dropdownSearchInput}
+                      placeholder="Search categories"
+                      placeholderTextColor={Colors.text.light}
+                      value={categorySearch}
+                      onChangeText={setCategorySearch}
+                      autoCorrect={false}
+                    />
+                  </View>
+                  <ScrollView
+                    style={styles.dropdownList}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {filteredCategories.length === 0 && (
+                      <Label
+                        color={Colors.text.secondary}
+                        style={{ padding: Spacing.md }}
+                      >
+                        No categories found
+                      </Label>
+                    )}
+                    {filteredCategories.map((cat) => {
+                      const iconName =
+                        CATEGORY_ICONS[cat.name] || "ellipsis-horizontal-outline";
+                      const iconColor = CATEGORY_COLORS[cat.name] || Colors.accent;
+                      const isSelected = budgetCategory === cat.name;
+                      return (
+                        <TouchableOpacity
+                          key={cat.id}
+                          style={[
+                            styles.dropdownItem,
+                            isSelected && styles.dropdownItemActive,
+                          ]}
+                          onPress={() => {
+                            setBudgetCategory(cat.name);
+                            setBudgetCategoryId(cat.id);
+                            setCategoryDropdownOpen(false);
+                            setCategorySearch("");
+                          }}
+                        >
+                          <Ionicons name={iconName} size={16} color={iconColor} />
+                          <Body
+                            size="sm"
+                            weight={isSelected ? "semibold" : "regular"}
+                          >
+                            {cat.name}
+                          </Body>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              <Label
+                weight="semibold"
+                color={Colors.text.primary}
+                style={styles.modalFieldLabel}
+              >
                 Amount (MWK)
               </Label>
               <TextInput
@@ -414,7 +508,10 @@ export default function BudgetScreen() {
                 </View>
               ) : null}
 
-              <TouchableOpacity style={styles.modalSaveBtn} onPress={handleAddBudget}>
+              <TouchableOpacity
+                style={styles.modalSaveBtn}
+                onPress={handleAddBudget}
+              >
                 <Body size="md" weight="semibold" color={Colors.text.inverse}>
                   Save Budget
                 </Body>
@@ -611,22 +708,55 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     alignItems: "center",
   },
-  typeRow: {
+  // Dropdown styles
+  dropdownTrigger: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
-  typeBtn: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.full,
+    justifyContent: "space-between",
+    alignItems: "center",
     borderWidth: 1,
     borderColor: Colors.border,
-    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
   },
-  typeBtnActive: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
+  dropdownTriggerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  dropdownPanel: {
+    marginTop: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.background,
+    overflow: "hidden",
+  },
+  dropdownSearchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
+  dropdownSearchInput: {
+    flex: 1,
+    paddingVertical: Spacing.xs,
+    color: Colors.text.primary,
+  },
+  dropdownList: {
+    maxHeight: 180,
+  },
+  dropdownItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  dropdownItemActive: {
+    backgroundColor: Colors.accent + "12",
   },
 });

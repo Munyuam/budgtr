@@ -16,7 +16,9 @@ type CategorySlice = {
 // Dummy data — replace with a real aggregation of bgtr_transactions grouped by bgtr_categories
 const DUMMY_DATA: CategorySlice[] = [
   { label: "Food", amount: 45000, color: "#E8B84B", icon: "restaurant-outline" },
+
   { label: "Rent", amount: 80000, color: "#1A1B2E", icon: "home-outline" },
+  
   { label: "Transport", amount: 25000, color: "#2196F3", icon: "car-outline" },
   { label: "Utilities", amount: 15000, color: "#8B5CF6", icon: "flash-outline" },
   { label: "Entertainment", amount: 10000, color: "#FF9800", icon: "film-outline" },
