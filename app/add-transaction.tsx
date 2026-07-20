@@ -15,6 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { addTransactionStyles as styles } from "@/styles/add-transaction.styles";
 
 const addTransaction = async (transaction: {
   id: string;
@@ -93,6 +94,7 @@ export default function AddTransactionScreen() {
   const [selectedCategory, setSelectedCategory] = useState("1");
   const [note, setNote] = useState("");
   const [showToast, setShowToast] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const chips = isIncome ? INCOME_CATEGORY_CHIPS : CATEGORY_CHIPS;
 
@@ -101,6 +103,7 @@ export default function AddTransactionScreen() {
       const parsedAmount = parseFloat(amount);
       if (isNaN(parsedAmount) || parsedAmount <= 0) return;
 
+      setIsSubmitting(true);
       const selectedChip = chips.find((c) => c.id === selectedCategory);
       const categoryLabel = selectedChip ? selectedChip.label : "Other";
       const icon = selectedChip
@@ -126,13 +129,16 @@ export default function AddTransactionScreen() {
         setShowToast(true);
         setTimeout(() => {
           setShowToast(false);
+          setIsSubmitting(false);
           router.back();
         }, 1500);
       } else {
+        setIsSubmitting(false);
         router.back();
       }
     } catch (error) {
       console.error("Error saving transaction:", error);
+      setIsSubmitting(false);
     }
   };
 
@@ -315,6 +321,7 @@ export default function AddTransactionScreen() {
             variant="primary"
             size="lg"
             style={styles.saveButton}
+            isLoading={isSubmitting}
           />
         </View>
         {showToast && <SuccessToast message="Income saved successfully" />}
@@ -323,118 +330,3 @@ export default function AddTransactionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  handle: {
-    alignItems: "center",
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.sm,
-  },
-  handleBar: {
-    width: 40,
-    height: 4,
-    backgroundColor: Colors.divider,
-    borderRadius: BorderRadius.full,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.lg,
-  },
-  closeBtn: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerTitle: {
-    textAlign: "center",
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: Spacing.lg,
-  },
-  amountSection: {
-    alignItems: "center",
-    paddingVertical: Spacing["2xl"],
-    marginBottom: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-  },
-  amountRow: {
-    marginTop: Spacing.sm,
-  },
-  numpadSection: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: Spacing.md,
-    gap: Spacing.sm,
-  },
-  numpadRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: Spacing["2xl"],
-    gap: Spacing.sm,
-  },
-  numpadButton: {
-    width: "31%",
-    aspectRatio: 1.8,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.surface,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  fieldSection: {
-    marginBottom: Spacing["2xl"],
-    gap: Spacing.sm,
-  },
-  input: {
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.md,
-    fontSize: 16,
-    color: Colors.text.primary,
-    fontFamily: "Inter_400Regular",
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  noteInput: {
-    height: 80,
-    textAlignVertical: "top",
-  },
-  chipsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  chip: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.pill,
-    alignItems: "center",
-    flexDirection: "row",
-    gap: Spacing.xs,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  chipSelected: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
-  },
-  footer: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: Colors.divider,
-  },
-  saveButton: {
-    width: "100%",
-  },
-});

@@ -1,5 +1,6 @@
 import { Colors, Typography } from "@/constants/theme";
-import { Text as RNText, StyleSheet, TextProps } from "react-native";
+import { Text as RNText, TextProps } from "react-native";
+import { textStyles as styles } from "@/styles/Text.styles";
 
 // Map weight tokens to loaded Expo Google Font family names
 const FONT_FAMILY: Record<string, string> = {
@@ -98,26 +99,3 @@ export const Label = ({
     </RNText>
   );
 };
-
-const styles = StyleSheet.create({
-  sm: {
-    fontSize: Typography.sizes.sm,
-    lineHeight: Typography.sizes.sm * 1.4,
-  },
-  md: {
-    fontSize: Typography.sizes.base,
-    lineHeight: Typography.sizes.base * 1.5,
-  },
-  lg: {
-    fontSize: Typography.sizes.lg,
-    lineHeight: Typography.sizes.lg * 1.5,
-  },
-  xl: {
-    fontSize: Typography.sizes["2xl"],
-    lineHeight: Typography.sizes["2xl"] * 1.4,
-  },
-  label: {
-    fontSize: Typography.sizes.sm,
-    lineHeight: Typography.sizes.sm * 1.4,
-  },
-});

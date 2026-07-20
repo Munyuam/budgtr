@@ -1,12 +1,7 @@
 import React from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-} from "react-native";
-
+import { View, Text, TouchableOpacity } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { warningToastStyles as styles } from "@/styles/WarningToast.styles";
 
 interface WarningToastProps {
   message: string;
@@ -41,36 +36,3 @@ export default function WarningToast({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    position: "absolute",
-    top: 50,
-    left: 20,
-    right: 20,
-
-    backgroundColor: "#fffbeb",
-    borderRadius: 12,
-    padding: 15,
-
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-
-    elevation: 5,
-  },
-
-  content: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginRight: 10,
-  },
-
-  text: {
-    flex: 1,
-    color: "#92400e",
-    fontWeight: "600",
-  },
-});

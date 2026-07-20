@@ -1,8 +1,9 @@
-import { BorderRadius, Colors, Spacing } from "@/constants/theme";
 import { Transaction } from "@/data/types";
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { TouchableOpacity, View } from "react-native";
 import { Body, Label } from "./Text";
+import { Colors } from "@/constants/theme";
+import { transactionItemStyles as styles } from "@/styles/TransactionItem.styles";
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -84,29 +85,3 @@ export const TransactionItem = ({
     </TouchableOpacity>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
-    backgroundColor: Colors.background,
-  },
-  icon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: Spacing.md,
-  },
-  content: {
-    flex: 1,
-  },
-  amountContainer: {
-    alignItems: "flex-end",
-  },
-});

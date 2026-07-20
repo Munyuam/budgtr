@@ -1,12 +1,9 @@
 import { useEffect } from "react";
-import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
+import { Colors } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 import {supabase} from "@/lib/supabase";
-
-
-const { width } = Dimensions.get("window");
-const BUTTON_SIZE = (width - Spacing.lg * 2 - Spacing.md * 2) / 3;
+import { pinPadStyles as styles } from "@/styles/PINPad.styles";
 
 interface PINPadProps {
   onNumberPress: (number: string) => void;
@@ -63,41 +60,3 @@ export const PINPad = ({ onNumberPress, onDelete }: PINPadProps) => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    marginBottom: Spacing.md,
-    gap: Spacing.md,
-  },
-  button: {
-    width: BUTTON_SIZE,
-    height: BUTTON_SIZE * 0.7,
-    borderRadius: BorderRadius.lg,
-    backgroundColor: Colors.surface,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  buttonText: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: Typography.sizes["2xl"],
-    color: Colors.text.primary,
-  },
-  bottomRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: Spacing.md,
-  },
-  emptyButton: {
-    width: BUTTON_SIZE,
-    height: BUTTON_SIZE * 0.7,
-  },
-});

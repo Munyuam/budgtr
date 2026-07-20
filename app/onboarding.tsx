@@ -1,17 +1,16 @@
 import { Button } from "@/components/Button";
 import { Body, Heading } from "@/components/Text";
-import { Colors, Spacing, Typography } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-  Dimensions,
-  StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { onboardingStyles as styles } from "@/styles/onboarding.styles";
 
 const slides = [
   {
@@ -43,7 +42,7 @@ export default function OnboardingScreen() {
     setCurrentSlide(currentSlide + 1);
   } else {
     await AsyncStorage.setItem("hasOnboarded", "true");
-    router.replace("/pin-setup");
+    router.replace("/login-setup");
   }
 }
 
@@ -115,54 +114,3 @@ export default function OnboardingScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    justifyContent: "space-between",
-  },
-  slideContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: Spacing["2xl"],
-  },
-  iconWrapper: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    backgroundColor: Colors.accent + "15",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: Spacing["3xl"],
-  },
-  title: {
-    marginBottom: Spacing.lg,
-    textAlign: "center",
-    fontSize: 28,
-    lineHeight: 36,
-  },
-  subtitle: {
-    textAlign: "center",
-    lineHeight: Typography.sizes.base * 1.7,
-  },
-  dotsContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing["3xl"],
-  },
-  dot: {
-    height: 8,
-    borderRadius: 4,
-  },
-  buttonContainer: {
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing.lg,
-  },
-  fullButton: {
-    width: "100%",
-  },
-});

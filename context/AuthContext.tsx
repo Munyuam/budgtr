@@ -101,7 +101,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const currentRoute = segments[0];
-    const authRoutes = ["index", "onboarding", "pin-login", "pin-setup"];
+    const authRoutes = ["index", "onboarding", "login", "login-setup"];
     const isOnAuthRoute = currentRoute
       ? authRoutes.includes(currentRoute)
       : false;
@@ -115,11 +115,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       !user &&
       currentRoute &&
       currentRoute !== "onboarding" &&
-      currentRoute !== "pin-login" &&
-      currentRoute !== "pin-setup" &&
+      currentRoute !== "login" &&
+      currentRoute !== "login-setup" &&
       currentRoute !== "index"
     ) {
-      router.replace("/pin-login");
+      router.replace("/login");
     }
   }, [loading, segments, user]);
 
@@ -131,7 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = async () => {
     setUser(null);
     await clearStoredSession();
-    router.replace("/pin-login");
+    router.replace("/login");
   };
 
   const value = useMemo(

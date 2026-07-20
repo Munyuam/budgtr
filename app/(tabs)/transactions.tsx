@@ -168,9 +168,9 @@ export default function TransactionsScreen() {
             />
           </View>
           <View>
-            <Label color={Colors.text.secondary}>Income</Label>
-            <Body size="md" weight="semibold" color={Colors.status.success}>
-              +MWK {totalIncome.toLocaleString()}
+            <Label color={Colors.text.secondary} style={{textAlign: "center"}}>Income(mwk)</Label>
+            <Body size="md" weight="semibold" color={Colors.status.success} style={{textAlign: "center", marginRight: 10}}>
+             {totalIncome.toLocaleString()}
             </Body>
           </View>
         </View>
@@ -184,9 +184,9 @@ export default function TransactionsScreen() {
             />
           </View>
           <View>
-            <Label color={Colors.text.secondary}>Expenses</Label>
-            <Body size="md" weight="semibold" color={Colors.status.danger}>
-              -MWK {totalExpenses.toLocaleString()}
+            <Label color={Colors.text.secondary} style={{textAlign:"center"}}>Expenses(mwk)</Label>
+            <Body size="md" weight="semibold" color={Colors.status.danger} style={{textAlign: "center"}}>
+              {totalExpenses.toLocaleString()}
             </Body>
           </View>
         </View>
@@ -349,7 +349,9 @@ const styles = StyleSheet.create({
     width: 1,
     height: 40,
     backgroundColor: Colors.divider,
+    marginHorizontal: 8,
   },
+
   listContainer: {
     flex: 1,
     paddingTop: Spacing.md,

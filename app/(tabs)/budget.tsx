@@ -9,6 +9,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   TextInput,
   TouchableOpacity,
   View,
@@ -20,52 +21,32 @@ import { useAuth } from "@/context/AuthContext";
 type IoniconsName = React.ComponentProps<typeof Ionicons>["name"];
 
 const CATEGORY_ICONS: Record<string, IoniconsName> = {
-  Food: "restaurant-outline",
-  Rent: "home-outline",
-  Transport: "car-outline",
-  Utilities: "bulb-outline",
-  Health: "medkit-outline",
+  "Food & Dining": "restaurant-outline",
+  Transportation: "car-outline",
   Entertainment: "game-controller-outline",
-  Education: "school-outline",
+  Utilities: "bulb-outline",
+  "Health & Fitness": "fitness-outline",
   Shopping: "bag-outline",
-  Internet: "wifi-outline",
-  Phone: "call-outline",
-  Fuel: "flame-outline",
-  Travel: "airplane-outline",
-  Insurance: "shield-checkmark-outline",
-  "Personal Care": "sparkles-outline",
-  Clothing: "shirt-outline",
-  "Home Maintenance": "hammer-outline",
-  Taxes: "receipt-outline",
   Other: "ellipsis-horizontal-outline",
 };
 
 const CATEGORY_COLORS: Record<string, string> = {
-  Food: "#FF9800",
-  Rent: "#3F51B5",
-  Transport: "#2196F3",
-  Utilities: "#9C27B0",
-  Health: "#4CAF50",
+  "Food & Dining": "#FF9800",
+  Transportation: "#2196F3",
   Entertainment: "#E91E63",
-  Education: "#00BCD4",
+  Utilities: "#9C27B0",
+  "Health & Fitness": "#4CAF50",
   Shopping: "#FF5722",
-  Internet: "#009688",
-  Phone: "#795548",
-  Fuel: "#F44336",
-  Travel: "#03A9F4",
-  Insurance: "#607D8B",
-  "Personal Care": "#EC407A",
-  Clothing: "#8BC34A",
-  "Home Maintenance": "#FFC107",
-  Taxes: "#616161",
   Other: "#607D8B",
 };
 
 interface BudgetCardProps {
   budget: any;
+  onToggleStatus: (id: string, newStatus: "active" | "inactive") => void;
 }
 
-const BudgetCard = ({ budget }: BudgetCardProps) => {
+const BudgetCard = ({ budget, onToggleStatus }: BudgetCardProps) => {
+  const isActive = budget.status !== "inactive";
   const percentage = Math.min((budget.spent / budget.budgeted) * 100, 100);
   const isWarning = percentage >= 80;
   const isOver = percentage >= 100;
@@ -75,8 +56,8 @@ const BudgetCard = ({ budget }: BudgetCardProps) => {
       ? Colors.status.warning
       : Colors.accent;
   const iconName =
-    CATEGORY_ICONS[budget.category] || "ellipsis-horizontal-outline";
-  const iconColor = CATEGORY_COLORS[budget.category] || Colors.accent;
+    CATEGORY_ICONS[budget.categoryName] || "ellipsis-horizontal-outline";
+  const iconColor = CATEGORY_COLORS[budget.categoryName] || Colors.accent;
 
   return (
     <View style={styles.card}>
@@ -92,7 +73,7 @@ const BudgetCard = ({ budget }: BudgetCardProps) => {
           </View>
           <View>
             <Body size="md" weight="semibold">
-              {budget.category}
+              {budget.categoryName}
             </Body>
             <Label color={Colors.text.secondary}>
               MWK {budget.spent.toLocaleString()} of MWK{" "}
@@ -119,6 +100,21 @@ const BudgetCard = ({ budget }: BudgetCardProps) => {
               backgroundColor: barColor,
             },
           ]}
+        />
+      </View>
+
+      {/* Status toggle */}
+      <View style={styles.statusRow}>
+        <Label color={isActive ? Colors.text.secondary : Colors.text.light}>
+          {isActive ? "Active" : "Inactive"}
+        </Label>
+        <Switch
+          value={isActive}
+          onValueChange={(value) =>
+            onToggleStatus(budget.id, value ? "active" : "inactive")
+          }
+          trackColor={{ false: Colors.divider, true: Colors.accent + "66" }}
+          thumbColor={isActive ? Colors.accent : Colors.text.light}
         />
       </View>
 
@@ -190,6 +186,28 @@ export default function BudgetScreen() {
     cat.name.toLowerCase().includes(categorySearch.toLowerCase())
   );
 
+  const fetchBudgets = async () => {
+    if (!user) return;
+
+    const { data, error } = await supabase
+      .from("bgtr_budgets")
+      .select("*")
+      .eq("user_id", user.id);
+
+    if (error) {
+      console.error("Error fetching budgets:", error);
+      return;
+    }
+
+    setBudgets(data || []);
+  };
+
+  useEffect(() => {
+    if (user) {
+      fetchBudgets();
+    }
+  }, [user]);
+
   const handleAddBudget = async () => {
     const amountValue = parseFloat(budgetAmount);
     if (!budgetAmount.trim() || isNaN(amountValue) || amountValue <= 0) {
@@ -214,7 +232,7 @@ export default function BudgetScreen() {
       return;
     }
 
-    await fetchCategories();
+    await fetchBudgets();
     setAddBudgetVisible(false);
     setBudgetAmount("");
     setBudgetCategory(expenseCategories[0]?.name || "");
@@ -224,10 +242,49 @@ export default function BudgetScreen() {
     setCategorySearch("");
   };
 
-  const 
+  const updateBudgetStatus = async (
+    budgetId: string,
+    newStatus: "active" | "inactive"
+  ) => {
+    const { error } = await supabase
+      .from("bgtr_budgets")
+      .update({ status: newStatus })
+      .eq("id", budgetId);
 
-  const totalBudgeted = budgets.reduce((sum, b) => sum + b.budgeted, 0);
-  const totalSpent = budgets.reduce((sum, b) => sum + b.spent, 0);
+    if (error) {
+      console.error("Error updating budget status:", error);
+      return;
+    }
+
+    await fetchBudgets();
+  };
+
+  // Resolve each budget's category name/icon/color from expenseCategories.
+  // Active budgets are sorted to the top, inactive ones below — within each
+  // group, sorted alphabetically by category name. An inactive budget is
+  // treated as fully spent.
+  const sortedBudgets = [...budgets]
+    .map((b) => {
+      const cat = expenseCategories.find((c) => c.id === b.category_id);
+      const isInactive = b.status === "inactive";
+      return {
+        ...b,
+        categoryName: cat?.name || "Other",
+        budgeted: b.budgeted_amount,
+        spent: isInactive ? b.budgeted_amount : (b.spent ?? 0),
+      };
+    })
+    .sort((a, b) => {
+      const aInactive = a.status === "inactive";
+      const bInactive = b.status === "inactive";
+      if (aInactive !== bInactive) {
+        return aInactive ? 1 : -1;
+      }
+      return a.categoryName.localeCompare(b.categoryName);
+    });
+
+  const totalBudgeted = sortedBudgets.reduce((sum, b) => sum + b.budgeted, 0);
+  const totalSpent = sortedBudgets.reduce((sum, b) => sum + b.spent, 0);
   const spentPercentage =
     totalBudgeted > 0 ? (totalSpent / totalBudgeted) * 100 : 0;
   const remaining = totalBudgeted - totalSpent;
@@ -255,7 +312,7 @@ export default function BudgetScreen() {
                 />
               </View>
               <Label color={Colors.text.secondary}>Budgeted</Label>
-              <Body size="lg" weight="semibold">
+              <Body size="lg" weight="semibold" style={{textAlign: "center"}}>
                 MWK {totalBudgeted.toLocaleString()}
               </Body>
             </View>
@@ -274,7 +331,7 @@ export default function BudgetScreen() {
                 />
               </View>
               <Label color={Colors.text.secondary}>Spent</Label>
-              <Body size="lg" weight="semibold" color={Colors.status.danger}>
+              <Body size="lg" weight="semibold" color={Colors.status.danger} style={{textAlign: "center"}}>
                 MWK {totalSpent.toLocaleString()}
               </Body>
             </View>
@@ -293,7 +350,7 @@ export default function BudgetScreen() {
                 />
               </View>
               <Label color={Colors.text.secondary}>Remaining</Label>
-              <Body size="lg" weight="semibold" color={Colors.status.success}>
+              <Body size="lg" weight="semibold" color={Colors.status.success} style={{textAlign: "center"}}>
                 MWK {remaining.toLocaleString()}
               </Body>
             </View>
@@ -336,8 +393,12 @@ export default function BudgetScreen() {
           <Heading size="md" weight="semibold" style={styles.sectionTitle}>
             By Category
           </Heading>
-          {budgets.map((budget) => (
-            <BudgetCard key={budget.id} budget={budget} />
+          {sortedBudgets.map((budget) => (
+            <BudgetCard
+              key={budget.id}
+              budget={budget}
+              onToggleStatus={updateBudgetStatus}
+            />
           ))}
           {budgets.length === 0 && (
             <View style={{ padding: Spacing.lg, alignItems: "center" }}>
@@ -392,7 +453,6 @@ export default function BudgetScreen() {
                 Category
               </Label>
 
-              {/* Dropdown trigger */}
               <TouchableOpacity
                 style={styles.dropdownTrigger}
                 onPress={() => setCategoryDropdownOpen((prev) => !prev)}
@@ -643,6 +703,12 @@ const styles = StyleSheet.create({
   warningRow: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  statusRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.sm,
   },
   fab: {
     position: "absolute",

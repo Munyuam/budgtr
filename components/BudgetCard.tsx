@@ -1,7 +1,9 @@
 import { BorderRadius, Colors, Spacing } from "@/constants/theme";
 import { Budget } from "@/data/types";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { Body, Heading, Label } from "./Text";
+import { Colors } from "@/constants/theme";
+import { budgetCardStyles as styles } from "@/styles/BudgetCard.styles";
 
 interface BudgetCardProps {
   budget: Budget;
@@ -45,37 +47,3 @@ export const BudgetCard = ({ budget }: BudgetCardProps) => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    marginBottom: Spacing.md,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  category: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  progressContainer: {
-    marginBottom: Spacing.sm,
-  },
-  progressTrack: {
-    height: 6,
-    backgroundColor: Colors.divider,
-    borderRadius: BorderRadius.full,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: BorderRadius.full,
-  },
-});
