@@ -134,7 +134,7 @@ export default function TransactionsScreen() {
           <Ionicons
             name="chevron-back"
             size={22}
-            color={monthIndex === 0 ? Colors.divider : Colors.accent}
+            color={monthIndex === 0 ? Colors.divider : Colors.primary}
           />
         </TouchableOpacity>
         <Heading size="md" weight="semibold">
@@ -151,7 +151,7 @@ export default function TransactionsScreen() {
             name="chevron-forward"
             size={22}
             color={
-              monthIndex === MONTHS.length - 1 ? Colors.divider : Colors.accent
+              monthIndex === MONTHS.length - 1 ? Colors.divider : Colors.primary
             }
           />
         </TouchableOpacity>
@@ -235,7 +235,7 @@ export default function TransactionsScreen() {
         style={styles.fab}
         onPress={() => setFabMenuVisible(true)}
       >
-        <Ionicons name="add" size={28} color={Colors.primary} />
+        <Ionicons name="add" size={28} color={Colors.accent} />
       </TouchableOpacity>
 
       <Modal

@@ -17,7 +17,7 @@ export const onboardingStyles = StyleSheet.create({
     width: 140,
     height: 140,
     borderRadius: 70,
-    backgroundColor: Colors.accent + "15",
+    backgroundColor: Colors.primary + "15",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: Spacing["3xl"],

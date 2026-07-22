@@ -16,6 +16,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Image,
 } from "react-native";
 import { pinSetupStyles as styles } from "@/styles/login-setup.styles";
 
@@ -134,14 +135,13 @@ export default function PINSetupScreen() {
               <Ionicons
                 name="chevron-back-outline"
                 size={24}
-                color={Colors.accent}
+                color={Colors.primary}
               />
             </TouchableOpacity>
-            <Ionicons
-              name="person-circle-outline"
-              size={44}
-              color={Colors.accent}
-              style={styles.lockIcon}
+            <Image
+              source={require('../assets/applogo.png')}
+              style={[styles.lockIcon, { width: 50, height: 50 }]}
+              resizeMode="contain"
             />
             <Label
               weight="light"

@@ -22,7 +22,7 @@ export const pinLoginStyles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.accent + "15",
+    backgroundColor: Colors.text.primary + "15",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: Spacing.lg,
@@ -66,7 +66,7 @@ export const pinLoginStyles = StyleSheet.create({
   },
   loginButton: {
     width: "100%",
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.text.primary,
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.md,
     alignItems: "center",

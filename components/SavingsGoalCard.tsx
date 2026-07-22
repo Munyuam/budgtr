@@ -31,15 +31,15 @@ export const SavingsGoalCard = ({ goal }: SavingsGoalCardProps) => {
           style={[
             styles.progressRing,
             {
-              borderTopColor: Colors.accent,
-              borderRightColor: Colors.accent,
-              borderBottomColor: Colors.accent,
+              borderTopColor: Colors.primary,
+              borderRightColor: Colors.primary,
+              borderBottomColor: Colors.primary,
               borderLeftColor: Colors.divider,
             },
           ]}
         />
         <View style={styles.progressText}>
-          <Body size="sm" weight="semibold" color={Colors.accent}>
+          <Body size="sm" weight="semibold" color={Colors.primary}>
             {percentage.toFixed(0)}%
           </Body>
         </View>

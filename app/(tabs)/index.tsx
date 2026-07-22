@@ -22,7 +22,7 @@ const QuickActionButton = ({
   iconName,
   label,
   onPress,
-  color = Colors.accent,
+  color = Colors.primary,
 }: QuickActionProps) => (
   <TouchableOpacity
     style={styles.quickAction}
@@ -204,7 +204,7 @@ export default function DashboardScreen() {
               iconName="pie-chart"
               label="Budget"
               onPress={() => router.push("/(tabs)/budget")}
-              color={Colors.accent}
+              color={Colors.primary}
             />
             <QuickActionButton
               iconName="trending-up"
@@ -258,7 +258,7 @@ export default function DashboardScreen() {
             <TouchableOpacity
               onPress={() => router.push("/(tabs)/transactions")}
             >
-              <Label color={Colors.accent} weight="semibold">
+              <Label color={Colors.primary} weight="semibold">
                 View All
               </Label>
             </TouchableOpacity>

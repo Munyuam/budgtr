@@ -377,7 +377,7 @@ export default function AddIncomeScreen() {
 
                     color={
                       selectedCategory?.id === category.id
-                      ? Colors.accent
+                      ? Colors.primary
                       : Colors.text.primary
                     }
 
@@ -408,7 +408,7 @@ export default function AddIncomeScreen() {
 
                         size={18}
 
-                        color={Colors.accent}
+                        color={Colors.primary}
 
                       />
 

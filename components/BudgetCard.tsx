@@ -12,7 +12,7 @@ interface BudgetCardProps {
 export const BudgetCard = ({ budget }: BudgetCardProps) => {
   const percentage = Math.min((budget.spent / budget.budgeted) * 100, 100);
   const isWarning = percentage >= 80;
-  const trackColor = isWarning ? Colors.status.warning : Colors.accent;
+  const trackColor = isWarning ? Colors.status.warning : Colors.primary;
 
   return (
     <View style={styles.container}>

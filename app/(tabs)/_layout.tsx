@@ -11,7 +11,7 @@ function TabIcon({ name, focused }: { name: IoniconsName; focused: boolean }) {
       <Ionicons
         name={name}
         size={24}
-        color={focused ? Colors.accent : Colors.text.light}
+        color={focused ? Colors.primary : Colors.text.light}
       />
       {focused && <View style={styles.activeIndicator} />}
     </View>

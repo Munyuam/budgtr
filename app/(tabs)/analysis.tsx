@@ -14,7 +14,7 @@ export default function Analysis() {
         <Ionicons
           name="hourglass-outline"
           size={80}
-          color="darkgreen"       
+          color={Colors.text.primary}       
           />
 
         <Heading

@@ -281,7 +281,7 @@ export default function AddExpenseScreen() {
                 size="md"
                 color={
                     selectedCategory?.id === category.id
-                    ? Colors.accent
+                    ? Colors.primary
                     : Colors.text.primary
                 }
                 weight={
@@ -303,7 +303,7 @@ export default function AddExpenseScreen() {
                     <Ionicons
                     name="checkmark"
                     size={18}
-                    color={Colors.accent}
+                    color={Colors.primary}
                     />
 
                 )

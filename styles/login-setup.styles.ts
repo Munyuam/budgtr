@@ -87,7 +87,7 @@ export const pinSetupStyles = StyleSheet.create({
   },
   createButton: {
     width: "100%",
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.text.primary,
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.md,
     alignItems: "center",

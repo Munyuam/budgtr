@@ -61,7 +61,7 @@ export default function OnboardingScreen() {
       {/* Slide content */}
     <View style={styles.slideContainer}>
       <View style={styles.iconWrapper}>
-        <Ionicons name={slide.iconName} size={80} color={Colors.accent} />
+        <Ionicons name={slide.iconName} size={80} color={Colors.primary} />
       </View>
 
       <Heading
@@ -93,7 +93,7 @@ export default function OnboardingScreen() {
               styles.dot,
               {
                 backgroundColor:
-                  index === currentSlide ? Colors.accent : Colors.divider,
+                  index === currentSlide ? Colors.primary : Colors.divider,
                 width: index === currentSlide ? 24 : 8,
               },
             ]}

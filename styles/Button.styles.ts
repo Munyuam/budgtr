@@ -11,17 +11,17 @@ export const buttonStyles = StyleSheet.create({
   primary_sm: {
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.lg,
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
   },
   primary_md: {
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.xl,
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
   },
   primary_lg: {
     paddingVertical: Spacing.lg,
     paddingHorizontal: Spacing["2xl"],
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
   },
   // Secondary variants
   secondary_sm: {
@@ -71,7 +71,7 @@ export const buttonStyles = StyleSheet.create({
     fontSize: Typography.sizes.base,
   },
   ghostText: {
-    color: Colors.accent,
+    color: Colors.primary,
     fontSize: Typography.sizes.base,
   },
   smallText: {

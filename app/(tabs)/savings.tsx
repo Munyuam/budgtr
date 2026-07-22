@@ -79,7 +79,7 @@ const SavingsGoalCard = ({ goal, onPress }: SavingsGoalCardProps) => {
       <View style={styles.goalHeader}>
         <View style={styles.goalTitleRow}>
           <View style={styles.goalIconBg}>
-            <Ionicons name={iconName} size={22} color={Colors.accent} />
+            <Ionicons name={iconName} size={22} color={Colors.primary} />
           </View>
           <View style={styles.goalTitleText}>
             <Body size="md" weight="semibold">
@@ -89,7 +89,7 @@ const SavingsGoalCard = ({ goal, onPress }: SavingsGoalCardProps) => {
           </View>
         </View>
         <View style={styles.percentageCircle}>
-          <Body size="sm" weight="semibold" color={Colors.accent}>
+          <Body size="sm" weight="semibold" color={Colors.primary}>
             {percentage.toFixed(0)}%
           </Body>
         </View>
@@ -106,7 +106,7 @@ const SavingsGoalCard = ({ goal, onPress }: SavingsGoalCardProps) => {
       <View style={styles.goalAmountRow}>
         <View>
           <Label color={Colors.text.secondary}>Saved</Label>
-          <Body size="md" weight="semibold" color={Colors.accent}>
+          <Body size="md" weight="semibold" color={Colors.primary}>
             MWK {goal.currentAmount.toLocaleString()}
           </Body>
         </View>
@@ -389,10 +389,10 @@ export default function SavingsScreen() {
           <View style={styles.overviewRow}>
             <View style={styles.overviewItem}>
               <View style={styles.overviewIcon}>
-                <Ionicons name="wallet" size={18} color={Colors.accent} />
+                <Ionicons name="wallet" size={18} color={Colors.primary} />
               </View>
               <Label color={Colors.text.secondary}>Total Saved</Label>
-              <Body size="lg" weight="semibold" color={Colors.accent}>
+              <Body size="lg" weight="semibold" color={Colors.primary}>
                 MWK {totalSaved.toLocaleString()}
               </Body>
             </View>
@@ -785,7 +785,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: Colors.accent + "15",
+    backgroundColor: Colors.primary + "15",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 4,
@@ -841,7 +841,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: Colors.accent + "15",
+    backgroundColor: Colors.primary + "15",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -853,10 +853,10 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: 22,
     borderWidth: 2,
-    borderColor: Colors.accent,
+    borderColor: Colors.primary,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: Colors.accent + "08",
+    backgroundColor: Colors.primary + "08",
   },
   goalProgressTrack: {
     height: 6,
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
   },
   goalProgressFill: {
     height: "100%",
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
     borderRadius: BorderRadius.full,
   },
   goalAmountRow: {
@@ -960,7 +960,7 @@ const styles = StyleSheet.create({
   },
   modalSaveBtn: {
     marginTop: Spacing.xl,
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
     borderRadius: BorderRadius.md,
     paddingVertical: Spacing.md,
     alignItems: "center",
@@ -980,7 +980,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   typeBtnActive: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
 });

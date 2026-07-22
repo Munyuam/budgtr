@@ -54,10 +54,10 @@ const BudgetCard = ({ budget, onToggleStatus }: BudgetCardProps) => {
     ? Colors.status.danger
     : isWarning
       ? Colors.status.warning
-      : Colors.accent;
+      : Colors.primary;
   const iconName =
     CATEGORY_ICONS[budget.categoryName] || "ellipsis-horizontal-outline";
-  const iconColor = CATEGORY_COLORS[budget.categoryName] || Colors.accent;
+  const iconColor = CATEGORY_COLORS[budget.categoryName] || Colors.primary;
 
   return (
     <View style={styles.card}>
@@ -113,8 +113,8 @@ const BudgetCard = ({ budget, onToggleStatus }: BudgetCardProps) => {
           onValueChange={(value) =>
             onToggleStatus(budget.id, value ? "active" : "inactive")
           }
-          trackColor={{ false: Colors.divider, true: Colors.accent + "66" }}
-          thumbColor={isActive ? Colors.accent : Colors.text.light}
+          trackColor={{ false: Colors.divider, true: Colors.primary + "66" }}
+          thumbColor={isActive ? Colors.primary : Colors.text.light}
         />
       </View>
 
@@ -308,7 +308,7 @@ export default function BudgetScreen() {
                 <Ionicons
                   name="wallet-outline"
                   size={18}
-                  color={Colors.accent}
+                  color={Colors.primary}
                 />
               </View>
               <Label color={Colors.text.secondary}>Budgeted</Label>
@@ -380,7 +380,7 @@ export default function BudgetScreen() {
                     backgroundColor:
                       spentPercentage > 80
                         ? Colors.status.warning
-                        : Colors.accent,
+                        : Colors.primary,
                   },
                 ]}
               />
@@ -417,7 +417,7 @@ export default function BudgetScreen() {
         style={styles.fab}
         onPress={() => setAddBudgetVisible(true)}
       >
-        <Ionicons name="add" size={28} color={Colors.primary} />
+        <Ionicons name="add" size={28} color={Colors.accent} />
       </TouchableOpacity>
 
       {/* Add Budget Modal */}
@@ -464,7 +464,7 @@ export default function BudgetScreen() {
                       "ellipsis-horizontal-outline"
                     }
                     size={18}
-                    color={CATEGORY_COLORS[budgetCategory] || Colors.accent}
+                    color={CATEGORY_COLORS[budgetCategory] || Colors.primary}
                   />
                   <Body size="md">{budgetCategory || "Select category"}</Body>
                 </View>
@@ -509,7 +509,7 @@ export default function BudgetScreen() {
                     {filteredCategories.map((cat) => {
                       const iconName =
                         CATEGORY_ICONS[cat.name] || "ellipsis-horizontal-outline";
-                      const iconColor = CATEGORY_COLORS[cat.name] || Colors.accent;
+                      const iconColor = CATEGORY_COLORS[cat.name] || Colors.primary;
                       const isSelected = budgetCategory === cat.name;
                       return (
                         <TouchableOpacity
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.accent + "12",
+    backgroundColor: Colors.primary + "12",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 4,
@@ -769,7 +769,7 @@ const styles = StyleSheet.create({
   },
   modalSaveBtn: {
     marginTop: Spacing.xl,
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
     borderRadius: BorderRadius.md,
     paddingVertical: Spacing.md,
     alignItems: "center",
@@ -823,6 +823,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   dropdownItemActive: {
-    backgroundColor: Colors.accent + "12",
+    backgroundColor: Colors.primary + "12",
   },
 });

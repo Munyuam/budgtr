@@ -21,7 +21,7 @@ export default function Index() {
   if (loading || isFirstLaunch === null) {
     return (
       <View style={styles.container}>
-        <ActivityIndicator color={Colors.accent} />
+        <ActivityIndicator color={Colors.primary} />
       </View>
     );
   }

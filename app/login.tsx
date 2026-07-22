@@ -1,6 +1,7 @@
 import { Body, Label } from "@/components/Text";
 import { Colors } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
+import { Image } from "react-native";
 // ============================================
 import { supabase } from "@/lib/supabase";
 import { hashPin } from "@/security/hash";
@@ -8,6 +9,7 @@ import { hashPin } from "@/security/hash";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
+
 
 import {
   KeyboardAvoidingView,
@@ -83,7 +85,11 @@ export default function PINLoginScreen() {
         >
           <View style={styles.titleContainer}>
             <View style={styles.iconWrapper}>
-              <Ionicons name="lock-closed" size={36} color={Colors.accent} />
+              <Image 
+                source={require('../assets/applogo.png')} 
+                style={{ width: 40, height: 40 }} 
+                resizeMode="contain" 
+              />
             </View>
           </View>
 

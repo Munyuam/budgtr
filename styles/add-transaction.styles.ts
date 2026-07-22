@@ -103,8 +103,8 @@ export const addTransactionStyles = StyleSheet.create({
     borderColor: Colors.border,
   },
   chipSelected: {
-    backgroundColor: Colors.accent,
-    borderColor: Colors.accent,
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
   footer: {
     paddingHorizontal: Spacing.lg,
