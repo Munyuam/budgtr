@@ -1,23 +1,22 @@
 import { Body, Heading, Label } from "@/components/Text";
-import { BorderRadius, Colors, Shadows, Spacing } from "@/constants/theme";
+import { Colors, Shadows, Spacing } from "@/constants/theme";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "@/lib/supabase";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
-  Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
+import { styles } from "@/styles/savings.styles";
 
 
 // =================================DEFINING OBJECTS=============================
@@ -39,6 +38,15 @@ type Investment = {
   type: string;
   date: string;
 };
+
+const mapRowToGoal = (row: any): SavingsGoal => ({
+  id: row.id,
+  name: row.name,
+  targetAmount: row.target_amount,
+  currentAmount: row.current_amount,
+  target_date: row.target_date,
+  icon: row.icon,
+});
 
 const GOAL_ICONS: Record<string, IoniconsName> = {
   "Emergency Fund": "shield-checkmark-outline",
@@ -79,7 +87,7 @@ const SavingsGoalCard = ({ goal, onPress }: SavingsGoalCardProps) => {
       <View style={styles.goalHeader}>
         <View style={styles.goalTitleRow}>
           <View style={styles.goalIconBg}>
-            <Ionicons name={iconName} size={22} color={Colors.primary} />
+            <Ionicons name={iconName} size={22} color={Colors.accent} />
           </View>
           <View style={styles.goalTitleText}>
             <Body size="md" weight="semibold">
@@ -125,7 +133,6 @@ const SavingsGoalCard = ({ goal, onPress }: SavingsGoalCardProps) => {
 export default function SavingsScreen() {
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [investments, setInvestments] = useState<Investment[]>([]);
-  const [loadingGoals, setLoadingGoals] = useState(false);
 
 
   const [addGoalVisible, setAddGoalVisible] = useState(false);
@@ -151,15 +158,6 @@ export default function SavingsScreen() {
   const totalSaved = savingsGoals.reduce((s, g) => s + g.currentAmount, 0);
   const totalInvested = investments.reduce((s, i) => s + i.amount, 0);
 
-  const mapRowToGoal = (row: any): SavingsGoal => ({
-    id: row.id,
-    name: row.name,
-    targetAmount: row.target_amount,
-    currentAmount: row.current_amount,
-    target_date: row.target_date,
-    icon: row.icon,
-  });
-
   const INVESTMENT_TYPES = [
         "Shares",
         "Loans to Government/Company",
@@ -176,9 +174,8 @@ export default function SavingsScreen() {
         "Other",
       ];
 
-  const fetchSavingsGoals = async () => {
+  const fetchSavingsGoals = useCallback(async () => {
     if (!user) return;
-    setLoadingGoals(true);
 
     const { data, error } = await supabase
       .from("bgtr_savings_goals")
@@ -188,15 +185,13 @@ export default function SavingsScreen() {
 
     if (error) {
       console.error("Error fetching savings goals from Supabase:", error);
-      setLoadingGoals(false);
       return;
     }
 
     setSavingsGoals((data || []).map(mapRowToGoal));
-    setLoadingGoals(false);
-  };
+  }, [user]);
 
-  const fetchInvestments = async () => {
+  const fetchInvestments = useCallback(async () => {
     if (!user) return;
     const { data, error } = await supabase
       .from("bgtr_investments")
@@ -209,12 +204,12 @@ export default function SavingsScreen() {
       return;
     }
     setInvestments(data || []);
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchSavingsGoals();
     fetchInvestments();
-  }, [user]);
+  }, [fetchSavingsGoals, fetchInvestments]);
 
 
   const resetGoalForm = () => {
@@ -294,7 +289,8 @@ export default function SavingsScreen() {
           current_amount: currentValue,
           target_date: goalTargetDate.toISOString().split("T")[0],
         })
-        .eq("id", editingGoalId);
+        .eq("id", editingGoalId)
+        .eq("user_id", user.id);
 
       if (error) {
         console.error("Error updating savings goal in Supabase:", error);
@@ -752,235 +748,3 @@ export default function SavingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  headerContainer: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.sm,
-  },
-  overviewCard: {
-    marginHorizontal: Spacing.lg,
-    paddingVertical: Spacing.xl,
-    paddingHorizontal: Spacing.xl,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-    marginBottom: Spacing["2xl"],
-  },
-  overviewRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-  },
-  overviewItem: {
-    alignItems: "center",
-    gap: 4,
-  },
-  overviewIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: Colors.primary + "15",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  overviewDivider: {
-    width: 1,
-    height: 60,
-    backgroundColor: Colors.divider,
-  },
-  section: {
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing["2xl"],
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  sectionTitle: {
-    marginBottom: Spacing.lg,
-  },
-  addGoalBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.pill,
-    borderWidth: 1,
-    borderColor: Colors.accent,
-  },
-  goalCard: {
-    padding: Spacing.lg,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.lg,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-  },
-  goalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  goalTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    flex: 1,
-  },
-  goalIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: Colors.primary + "15",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  goalTitleText: {
-    flex: 1,
-  },
-  percentageCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: Colors.primary + "08",
-  },
-  goalProgressTrack: {
-    height: 6,
-    backgroundColor: Colors.divider,
-    borderRadius: BorderRadius.full,
-    overflow: "hidden",
-    marginBottom: Spacing.md,
-  },
-  goalProgressFill: {
-    height: "100%",
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.full,
-  },
-  goalAmountRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  goalAmountRight: {
-    alignItems: "flex-end",
-  },
-  investmentsList: {
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-    overflow: "hidden",
-  },
-  investmentItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.md,
-  },
-  investmentItemBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
-  },
-  investmentIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  investmentContent: {
-    flex: 1,
-  },
-  investmentRight: {
-    alignItems: "flex-end",
-    gap: 4,
-  },
-  typeBadge: {
-    paddingVertical: 2,
-    paddingHorizontal: 8,
-    borderRadius: BorderRadius.full,
-  },
-
-  // Add Goal modal styles
-  modalKeyboardView: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    justifyContent: "flex-end",
-  },
-  modalCard: {
-    backgroundColor: Colors.background,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderTopRightRadius: BorderRadius.xl,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing["3xl"],
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  modalFieldLabel: {
-    marginTop: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  modalInput: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    color: Colors.text.primary,
-  },
-  goalErrorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginTop: Spacing.md,
-  },
-  modalSaveBtn: {
-    marginTop: Spacing.xl,
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    alignItems: "center",
-  },
-  typeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
-  typeBtn: {
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.full,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.background,
-  },
-  typeBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-});

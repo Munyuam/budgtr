@@ -3,6 +3,7 @@ import { router, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, {
     createContext,
+    useCallback,
     useContext,
     useEffect,
     useMemo,
@@ -20,6 +21,7 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (user: AuthUser) => Promise<void>;
   signOut: () => Promise<void>;
+  updateUser: (updates: Partial<Pick<AuthUser, "username" | "email">>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -101,7 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     const currentRoute = segments[0];
-    const authRoutes = ["index", "onboarding", "login", "login-setup"];
+    const authRoutes = ["onboarding", "login", "login-setup"];
     const isOnAuthRoute = currentRoute
       ? authRoutes.includes(currentRoute)
       : false;
@@ -116,8 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentRoute &&
       currentRoute !== "onboarding" &&
       currentRoute !== "login" &&
-      currentRoute !== "login-setup" &&
-      currentRoute !== "index"
+      currentRoute !== "login-setup"
     ) {
       router.replace("/login");
     }
@@ -134,9 +135,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.replace("/login");
   };
 
+  const updateUser = useCallback(
+    async (updates: Partial<Pick<AuthUser, "username" | "email">>) => {
+      if (!user) return;
+      const nextUser = { ...user, ...updates };
+      setUser(nextUser);
+      await writeStoredSession(nextUser);
+    },
+    [user],
+  );
+
   const value = useMemo(
-    () => ({ user, loading, signIn, signOut }),
-    [user, loading],
+    () => ({ user, loading, signIn, signOut, updateUser }),
+    [user, loading, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

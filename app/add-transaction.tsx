@@ -1,6 +1,8 @@
 import { Button } from "@/components/Button";
 import { Body, Heading, Label } from "@/components/Text";
-import { BorderRadius, Colors, Spacing } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -10,25 +12,11 @@ import {
   Platform,
   SafeAreaView,
   ScrollView,
-  StyleSheet,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { addTransactionStyles as styles } from "@/styles/add-transaction.styles";
-
-const addTransaction = async (transaction: {
-  id: string;
-  label: string;
-  category: string;
-  amount: number;
-  type: "income" | "expense";
-  date: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  color: string;
-}) => {
-  console.log("Transaction saved locally", transaction);
-};
 
 const CATEGORY_CHIPS = [
   { id: "1", label: "Food", iconName: "restaurant-outline" as const },
@@ -88,6 +76,7 @@ export default function AddTransactionScreen() {
   const { type } = useLocalSearchParams<{ type: "income" | "expense" }>();
   const transactionType = type || "expense";
   const isIncome = transactionType === "income";
+  const { user } = useAuth();
 
   const [amount, setAmount] = useState("0");
   const [labelText, setLabelText] = useState("");
@@ -103,28 +92,29 @@ export default function AddTransactionScreen() {
       const parsedAmount = parseFloat(amount);
       if (isNaN(parsedAmount) || parsedAmount <= 0) return;
 
+      if (!user) {
+        setIsSubmitting(false);
+        return;
+      }
+
       setIsSubmitting(true);
       const selectedChip = chips.find((c) => c.id === selectedCategory);
       const categoryLabel = selectedChip ? selectedChip.label : "Other";
-      const icon = selectedChip
-        ? selectedChip.iconName
-        : "ellipsis-horizontal-outline";
-      const id =
-        Date.now().toString() + Math.random().toString(36).substring(7);
-      const date = new Date().toISOString().split("T")[0];
-      const color = isIncome ? Colors.status.success : Colors.status.danger;
 
-      await addTransaction({
-        id,
-        label: labelText || categoryLabel,
-        category: categoryLabel,
-        amount: parsedAmount,
+      const { error } = await supabase.from("bgtr_transactions").insert({
+        user_id: user.id,
         type: transactionType,
-        date,
-        icon,
-        color,
+        amount: parsedAmount,
+        description: labelText.trim() || note.trim() || categoryLabel,
+        transaction_date: new Date().toISOString(),
       });
-      
+
+      if (error) {
+        console.error("Error saving transaction:", error);
+        setIsSubmitting(false);
+        return;
+      }
+
       if (isIncome) {
         setShowToast(true);
         setTimeout(() => {

@@ -10,7 +10,11 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import NetInfo from "@react-native-community/netinfo";
+import OfflineScreen from "./offline";
+
 SplashScreen.preventAutoHideAsync();
 
 export const unstable_settings = {
@@ -18,6 +22,8 @@ export const unstable_settings = {
 };
 
 export default function RootLayout() {
+  const [isOnline, setIsOnline] = useState(true);
+
   const [fontsLoaded, fontError] = useFonts({
     Inter_300Light,
     Inter_400Regular,
@@ -31,6 +37,16 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded, fontError]);
+
+  useEffect(() => {
+  const unsubscribe = NetInfo.addEventListener((state) => {
+    setIsOnline(
+      state.isConnected === true &&
+      state.isInternetReachable !== false
+    );
+  });
+    return unsubscribe;
+  }, []);
 
   if (!fontsLoaded && !fontError) {
     return null;
@@ -48,6 +64,7 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="login-setup" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="profile" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="add-transaction"
@@ -58,6 +75,11 @@ export default function RootLayout() {
         />
       </Stack>
       <StatusBar style="dark" />
+      {!isOnline && (
+        <View style={StyleSheet.absoluteFill}>
+          <OfflineScreen />
+        </View>
+      )}
     </AuthProvider>
   );
 }

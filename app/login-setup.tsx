@@ -56,6 +56,7 @@ export default function PINSetupScreen() {
           passkey: hashedPasskey,
           salt: salt,
           role: "ordinary_user",
+          status: "active",
         },
       ])
       .select("*")
@@ -63,7 +64,11 @@ export default function PINSetupScreen() {
 
     if (insertError || !data) {
       console.error("Error saving profile to database:", insertError);
-      setError("Failed to save your details. Please try again.");
+      setError(
+        insertError?.code === "23505"
+          ? "That username or email is already registered."
+          : "Failed to save your details. Please try again.",
+      );
       setLoading(false);
       return;
     }

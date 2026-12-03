@@ -1,13 +1,23 @@
 import { Body, Heading, Label } from "@/components/Text";
 import { TransactionItem } from "@/components/TransactionItem";
-import { BorderRadius, Colors, Shadows, Spacing } from "@/constants/theme";
+import { Colors, Shadows, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState, useEffect } from "react";
-import {supabase} from "@/lib/supabase";
-import { ImageBackground,Modal,Pressable,ScrollView,StyleSheet,Text,TouchableOpacity,View,} from "react-native";
+import { useState, useEffect, useCallback } from "react";
+import { supabase } from "@/lib/supabase";
+import {
+  ActivityIndicator,
+  ImageBackground,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { styles } from "@/styles/home.styles";
 
 
 // ==========================================================================
@@ -61,11 +71,13 @@ export default function DashboardScreen() {
   const [totalIncome, setTotalIncome] = useState(0);
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
 
 // ==========================================================================
   const handleViewProfile = () => {
     setMenuVisible(false);
+    router.push("/profile");
   };
 
   const handleSignOut = async () => {
@@ -74,46 +86,63 @@ export default function DashboardScreen() {
   };
 // =========================================================================
 
-  const calculateTotalBalance = async() => {
+  const calculateTotalBalance = useCallback(async () => {
     // Fetch total income and expenses from the database
 
-    if(!user) return;
-  
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+
     const { data, error } = await supabase
       .from("bgtr_transactions")
-      .select("type, amount, id, transaction_date, description")
-      .eq("user_id", user?.id);
+      .select(
+        "type, amount, id, transaction_date, description, bgtr_categories(name)",
+      )
+      .eq("user_id", user?.id)
+      .order("transaction_date", { ascending: false });
 
     if (error) {
       console.error("Error fetching transactions:", error);
+      setLoading(false);
       return;
     }
 
     const income = data.filter((t) => t.type === "income");
     const expenses = data.filter((t) => t.type === "expense");
 
-    console.log("Income transactions:", income);
-    console.log("Expense transactions:", expenses);
-
     const totalIncome = income.reduce((sum, t) => sum + t.amount, 0);
     const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
-
-    console.log("Total Income:", totalIncome);
-    console.log("Total Expenses:", totalExpenses);
-    console.log("Total Balance:", totalIncome - totalExpenses);
 
     setTotalIncome(totalIncome);
     setTotalExpenses(totalExpenses);
     setTotalBalance(totalIncome - totalExpenses);
 
     // update recent transactions
-    setRecentTransactions(data.slice(0,5)); // Get the last 5 transactions
+    setRecentTransactions(
+      data.slice(0, 5).map((row: any) => ({
+        id: row.id,
+        label: row.description || "Transaction",
+        category: row.bgtr_categories?.name || "Uncategorized",
+        amount: row.amount,
+        type: row.type,
+        date: row.transaction_date.split("T")[0],
+        transaction_date: row.transaction_date,
+        color:
+          row.type === "income"
+            ? Colors.status.success
+            : Colors.status.danger,
+      })),
+    ); // Get the last 5 transactions
 
-  }
+    setLoading(false);
+  }, [user]);
 
-  useEffect(()=>{
-      calculateTotalBalance(); 
-  }, [user])
+  useEffect(() => {
+    calculateTotalBalance();
+  }, [calculateTotalBalance]);
 
 
   return (
@@ -146,9 +175,23 @@ export default function DashboardScreen() {
           <View style={styles.balanceCardTop}>
             <Label color={Colors.text.secondary}>Total Balance</Label>
           </View>
-          <Text style={styles.balanceAmount}>
-            MWK {totalBalance.toLocaleString()}
-          </Text>
+          {loading ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: Spacing.sm,
+                marginVertical: Spacing.xs,
+              }}
+            >
+              <ActivityIndicator size="small" color={Colors.primary} />
+              <Label color={Colors.text.secondary}>Loading balance...</Label>
+            </View>
+          ) : (
+            <Text style={styles.balanceAmount}>
+              MWK {totalBalance.toLocaleString()}
+            </Text>
+          )}
 
           <View style={styles.dividerLine} />
 
@@ -163,9 +206,13 @@ export default function DashboardScreen() {
                 />
                 <Label color={Colors.text.secondary}>Income</Label>
               </View>
-              <Body size="md" weight="semibold" color={Colors.status.success}>
-                +MWK {totalIncome.toLocaleString()}
-              </Body>
+              {loading ? (
+                <ActivityIndicator size="small" color={Colors.status.success} />
+              ) : (
+                <Body size="md" weight="semibold" color={Colors.status.success}>
+                  +MWK {totalIncome.toLocaleString()}
+                </Body>
+              )}
             </View>
             <View style={styles.statDivider} />
             <View style={styles.expenseStat}>
@@ -178,9 +225,13 @@ export default function DashboardScreen() {
                 />
                 <Label color={Colors.text.secondary}>Expenses</Label>
               </View>
-              <Body size="md" weight="semibold" color={Colors.status.danger}>
-                -MWK {totalExpenses.toLocaleString()}
-              </Body>
+              {loading ? (
+                <ActivityIndicator size="small" color={Colors.status.danger} />
+              ) : (
+                <Body size="md" weight="semibold" color={Colors.status.danger}>
+                  -MWK {totalExpenses.toLocaleString()}
+                </Body>
+              )}
             </View>
           </View>
         </View>
@@ -265,15 +316,37 @@ export default function DashboardScreen() {
           </View>
 
           <View style={styles.transactionsList}>
-            {recentTransactions.map((transaction) => (
-              <TransactionItem key={transaction.id} transaction={transaction} />
-            ))}
-            {recentTransactions.length === 0 && (
-              <View style={{ padding: Spacing.lg, alignItems: "center" }}>
+            {loading ? (
+              <View
+                style={{
+                  padding: Spacing.lg,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: Spacing.sm,
+                }}
+              >
+                <ActivityIndicator size="small" color={Colors.primary} />
                 <Label color={Colors.text.secondary}>
-                  No recent transactions.
+                  Loading transactions...
                 </Label>
               </View>
+            ) : (
+              <>
+                {recentTransactions.map((transaction) => (
+                  <TransactionItem
+                    key={transaction.id}
+                    transaction={transaction}
+                  />
+                ))}
+                {recentTransactions.length === 0 && (
+                  <View style={{ padding: Spacing.lg, alignItems: "center" }}>
+                    <Label color={Colors.text.secondary}>
+                      No recent transactions.
+                    </Label>
+                  </View>
+                )}
+              </>
             )}
           </View>
         </View>
@@ -326,188 +399,3 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  headerContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.lg,
-  },
-  avatarContainer: {
-    padding: 2,
-  },
-  balanceCard: {
-    marginHorizontal: Spacing.lg,
-    paddingVertical: Spacing["2xl"],
-    paddingHorizontal: Spacing["2xl"],
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.xl,
-    marginBottom: Spacing["2xl"],
-  },
-  balanceCardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  balanceBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: Colors.status.success + "20",
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: BorderRadius.full,
-  },
-  balanceAmount: {
-    fontFamily: "Inter_700Bold",
-    fontSize: 34,
-    color: Colors.text.inverse,
-    letterSpacing: -0.5,
-    marginBottom: Spacing.xl,
-  },
-  dividerLine: {
-    height: 1,
-    backgroundColor: "rgba(255,255,255,0.12)",
-    marginBottom: Spacing.xl,
-  },
-  incomeExpenseRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  incomeStat: {
-    flex: 1,
-  },
-  expenseStat: {
-    flex: 1,
-    alignItems: "flex-end",
-  },
-  statIconRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginBottom: 4,
-  },
-  statDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  statDivider: {
-    width: 1,
-    height: 44,
-    backgroundColor: "rgba(255,255,255,0.15)",
-  },
-  section: {
-    paddingHorizontal: Spacing.lg,
-    marginBottom: Spacing["2xl"],
-  },
-  quickActionsContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    gap: Spacing.sm,
-  },
-  quickAction: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.sm,
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: Spacing.sm,
-  },
-  quickActionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  quickActionLabel: {
-    fontSize: 11,
-    textAlign: "center",
-  },
-  analysisCard: {
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    overflow: "hidden",
-  },
-  analysisBackground: {
-    width: "100%",
-  },
-  analysisImageStyle: {
-    borderRadius: BorderRadius.sm,
-  },
-  analysisOverlay: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-    backgroundColor: "rgba(0,0,0,0.45)",
-  },
-  analysisIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  analysisTextWrap: {
-    flex: 1,
-    gap: 2,
-  },
-  transactionsContainer: {
-    paddingHorizontal: Spacing.lg,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  transactionsList: {
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-    overflow: "hidden",
-    backgroundColor: Colors.background,
-  },
-  menuOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
-  },
-  menuContainer: {
-    position: "absolute",
-    top: 60,
-    right: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.sm,
-    minWidth: 180,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.md,
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  menuDivider: {
-    height: 1,
-    backgroundColor: Colors.divider,
-    marginHorizontal: Spacing.sm,
-  },
-});

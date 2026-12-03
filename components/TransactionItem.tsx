@@ -46,6 +46,7 @@ export const TransactionItem = ({
     transaction.type === "income" ? Colors.status.success : Colors.status.danger;
   const amountPrefix = transaction.type === "income" ? "+" : "-";
   const iconName = getIcon(transaction.label, transaction.category);
+  const iconColor = transaction.color ?? Colors.primary;
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString("en-US", {
@@ -60,13 +61,8 @@ export const TransactionItem = ({
       onPress={onPress}
       activeOpacity={0.7}
     >
-      <View
-        style={[
-          styles.icon,
-          { backgroundColor: transaction.color + "18" },
-        ]}
-      >
-        <Ionicons name={iconName} size={22} color={transaction.color} />
+      <View style={[styles.icon, { backgroundColor: iconColor + "18" }]}>
+        <Ionicons name={iconName} size={22} color={iconColor} />
       </View>
 
       <View style={styles.content}>

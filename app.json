@@ -4,7 +4,7 @@
     "slug": "budgtr",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/logo.ico",
+    "icon": "./assets/logo.png",
     "scheme": "budgtr",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -14,21 +14,22 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/logo.ico"
+        "foregroundImage": "./assets/logo.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.mwizaler0.budgtr"
     },
     "web": {
       "output": "static",
-      "favicon": "./assets/logo.ico"
+      "favicon": "./assets/logo.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/logo.ico",
+          "image": "./assets/logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
@@ -43,6 +44,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "1f44d695-8e6c-4ff1-9743-b75e75f00f0a"
+      }
     }
   }
 }

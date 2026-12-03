@@ -1,8 +1,7 @@
-import { BorderRadius, Colors, Spacing } from "@/constants/theme";
+import { Colors } from "@/constants/theme";
 import { Budget } from "@/data/types";
 import { View } from "react-native";
 import { Body, Heading, Label } from "./Text";
-import { Colors } from "@/constants/theme";
 import { budgetCardStyles as styles } from "@/styles/BudgetCard.styles";
 
 interface BudgetCardProps {

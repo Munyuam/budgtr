@@ -1,5 +1,5 @@
-import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, ViewStyle } from "react-native";
+import { Colors } from "@/constants/theme";
+import { ActivityIndicator, Text, TouchableOpacity, ViewStyle } from "react-native";
 import { buttonStyles as styles } from "@/styles/Button.styles";
 
 interface ButtonProps {

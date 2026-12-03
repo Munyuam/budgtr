@@ -1,14 +1,13 @@
 import { Body, Heading, Label } from "@/components/Text";
 import { TransactionItem } from "@/components/TransactionItem";
-import { BorderRadius, Colors, Spacing } from "@/constants/theme";
+import { Colors, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -16,17 +15,16 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { Transaction } from "@/data/types";
+import { styles } from "@/styles/transactions.styles";
 
-const MONTHS = [
-  "Jan 2026",
-  "Feb 2026",
-  "Mar 2026",
-  "Apr 2026",
-  "May 2026",
-  "June 2026",
-  "July 2026",
-  "Aug 2026",
-];
+const CURRENT_YEAR = new Date().getFullYear();
+
+const MONTHS = Array.from({ length: 12 }, (_, month) =>
+  new Date(CURRENT_YEAR, month, 1).toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+  }),
+);
 
 const groupTransactionsByDate = (transactions: Transaction[]) => {
   const grouped: { [key: string]: Transaction[] } = {};
@@ -58,7 +56,7 @@ const formatDateLabel = (dateStr: string) => {
 };
 
 export default function TransactionsScreen() {
-  const [monthIndex, setMonthIndex] = useState(6); // July 2026 (current month)
+  const [monthIndex, setMonthIndex] = useState(new Date().getMonth());
   const currentMonth = MONTHS[monthIndex];
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [totalIncome, setTotalIncome] = useState(0);
@@ -66,12 +64,19 @@ export default function TransactionsScreen() {
   const [fabMenuVisible, setFabMenuVisible] = useState(false);
   const { user } = useAuth();
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = useCallback(async () => {
     if (!user) return;
     
     // Month starts at 0 for Jan, monthIndex is 0 for Jan.
-    const startDate = new Date(2026, monthIndex, 1).toISOString();
-    const endDate = new Date(2026, monthIndex + 1, 0, 23, 59, 59).toISOString();
+    const startDate = new Date(CURRENT_YEAR, monthIndex, 1).toISOString();
+    const endDate = new Date(
+      CURRENT_YEAR,
+      monthIndex + 1,
+      0,
+      23,
+      59,
+      59,
+    ).toISOString();
 
     const { data, error } = await supabase
       .from("bgtr_transactions")
@@ -106,18 +111,22 @@ export default function TransactionsScreen() {
         type: row.type,
         date: dateStr,
         transaction_date: row.transaction_date,
+        color:
+          row.type === "income"
+            ? Colors.status.success
+            : Colors.status.danger,
       };
     });
 
     setTransactions(formatted);
     setTotalIncome(income);
     setTotalExpenses(expenses);
-  };
+  }, [user, monthIndex]);
 
   useFocusEffect(
     useCallback(() => {
       fetchTransactions();
-    }, [user, monthIndex])
+    }, [fetchTransactions]),
   );
 
   const groupedTransactions = groupTransactionsByDate(transactions);
@@ -235,7 +244,7 @@ export default function TransactionsScreen() {
         style={styles.fab}
         onPress={() => setFabMenuVisible(true)}
       >
-        <Ionicons name="add" size={28} color={Colors.accent} />
+        <Ionicons name="add" size={28} color={Colors.background} />
       </TouchableOpacity>
 
       <Modal
@@ -251,7 +260,7 @@ export default function TransactionsScreen() {
           <View style={styles.fabMenu}>
             <TouchableOpacity
               style={styles.fabMenuItem}
-              onPress={() => router.push("/(tabs)/")}
+              onPress={() => router.push("/(tabs)/addIncome")}
             >
               <View
                 style={[
@@ -299,133 +308,3 @@ export default function TransactionsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  monthSelector: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-  },
-  arrowBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.surface,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  summaryContainer: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-    backgroundColor: Colors.surface,
-    marginHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  summaryItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  summaryIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.background,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  summaryDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: Colors.divider,
-    marginHorizontal: 8,
-  },
-
-  listContainer: {
-    flex: 1,
-    paddingTop: Spacing.md,
-  },
-  dateHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    marginTop: Spacing.md,
-  },
-  transactionGroup: {
-    marginHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-    overflow: "hidden",
-    backgroundColor: Colors.background,
-  },
-  fab: {
-    position: "absolute",
-    bottom: Spacing["2xl"],
-    right: Spacing.lg,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.accent,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  fabOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.15)",
-    justifyContent: "flex-end",
-    alignItems: "flex-end",
-  },
-  fabMenu: {
-    marginBottom: 96, // sits just above the FAB
-    marginRight: Spacing.lg,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    minWidth: 200,
-    paddingVertical: Spacing.sm,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  fabMenuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  fabMenuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  fabMenuDivider: {
-    height: 1,
-    backgroundColor: Colors.divider,
-    marginHorizontal: Spacing.sm,
-  },
-});

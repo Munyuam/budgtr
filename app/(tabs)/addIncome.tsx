@@ -1,8 +1,8 @@
 import { Body, Heading, Label } from "@/components/Text";
-import { BorderRadius, Colors, Spacing } from "@/constants/theme";
+import { Colors } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import SuccessToast from "@/components/SuccessToast";
 import WarningToast from "@/components/WarningToast";
@@ -15,19 +15,18 @@ import {
   Pressable,
   SafeAreaView,
   ScrollView,
-  StyleSheet,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 
 import { useAuth } from "@/context/AuthContext";
+import { styles } from "@/styles/add-income.styles";
 
 
 export default function AddIncomeScreen() {
 
   const [amount, setAmount] = useState("");
-  const [label, setLabel] = useState("");
   const [note, setNote] = useState("");
 
   const [labelPickerVisible, setLabelPickerVisible] = useState(false);
@@ -43,31 +42,23 @@ export default function AddIncomeScreen() {
   const { user } = useAuth();
 
 
-  useEffect(() => {
-    fetchCategories();
-  }, []);
-
-
-  const fetchCategories = async () => {
-
+  const fetchCategories = useCallback(async () => {
     const { data, error } = await supabase
       .from("bgtr_categories")
       .select("*")
       .eq("type", "income");
-
 
     if (error) {
       console.error("Error fetching categories:", error);
       return;
     }
 
-
     setIncomeCategories(data || []);
+  }, []);
 
-    console.log("Income categories:", data);
-  };
-
-
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
 
   const handleSave = async () => {
 
@@ -363,7 +354,6 @@ export default function AddIncomeScreen() {
 
                   onPress={()=>{
                     setSelectedCategory(category);
-                    setLabel(category.name);
                     setLabelPickerVisible(false);
                   }}
 
@@ -470,127 +460,3 @@ export default function AddIncomeScreen() {
 
 
 
-const styles = StyleSheet.create({
-
-
-  container:{
-    flex:1,
-    backgroundColor:Colors.background,
-  },
-
-
-  keyboardView:{
-    flex:1,
-  },
-
-
-  headerRow:{
-    flexDirection:"row",
-    alignItems:"center",
-    justifyContent:"space-between",
-    paddingHorizontal:Spacing.lg,
-    paddingTop:40,
-    paddingBottom:Spacing.lg,
-  },
-
-
-  closeBtn:{
-    width:40,
-    height:40,
-    borderRadius:20,
-    alignItems:"center",
-    justifyContent:"center",
-  },
-
-
-  content:{
-    flexGrow:1,
-    paddingHorizontal:Spacing.lg,
-    paddingBottom:Spacing.xl,
-  },
-
-
-  card:{
-    backgroundColor:Colors.surface,
-    borderRadius:BorderRadius.lg,
-    padding:Spacing.lg,
-  },
-
-
-  fieldLabel:{
-    marginTop:Spacing.md,
-  },
-
-
-  input:{
-    borderWidth:1,
-    borderColor:Colors.border,
-    borderRadius:BorderRadius.md,
-    paddingHorizontal:Spacing.md,
-    paddingVertical:Spacing.md,
-    marginTop:Spacing.sm,
-    color:Colors.text.primary,
-  },
-
-
-  textArea:{
-    minHeight:100,
-    textAlignVertical:"top",
-  },
-
-
-  dropdownRow:{
-    flexDirection:"row",
-    justifyContent:"space-between",
-    alignItems:"center",
-    borderWidth:1,
-    borderColor:Colors.border,
-    borderRadius:BorderRadius.md,
-    padding:Spacing.md,
-    marginTop:Spacing.sm,
-  },
-
-
-  saveButton:{
-    marginTop:Spacing.xl,
-    backgroundColor:Colors.status.success,
-    borderRadius:BorderRadius.md,
-    paddingVertical:Spacing.md,
-    alignItems:"center",
-  },
-
-
-  pickerOverlay:{
-    flex:1,
-    backgroundColor:"rgba(0,0,0,0.3)",
-    justifyContent:"flex-end",
-  },
-
-
-  pickerContainer:{
-    backgroundColor:Colors.surface,
-    borderTopLeftRadius:BorderRadius.xl,
-    borderTopRightRadius:BorderRadius.xl,
-    paddingHorizontal:Spacing["2xl"],
-    paddingTop:Spacing.lg,
-    paddingBottom:Spacing["3xl"],
-  },
-
-
-  pickerTitle:{
-    marginBottom:Spacing.md,
-    textAlign:"center",
-  },
-
-
-  pickerItem:{
-    flexDirection:"row",
-    justifyContent:"space-between",
-    alignItems:"center",
-    paddingVertical:Spacing.md,
-    borderBottomWidth:1,
-    borderBottomColor:Colors.divider,
-  },
-
-
-});

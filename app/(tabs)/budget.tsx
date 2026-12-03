@@ -1,14 +1,13 @@
 import { Body, Heading, Label } from "@/components/Text";
-import { BorderRadius, Colors, Shadows, Spacing } from "@/constants/theme";
+import { Colors, Shadows, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Switch,
   TextInput,
   TouchableOpacity,
@@ -17,8 +16,14 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { styles } from "@/styles/budget.styles";
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>["name"];
+
+const CURRENT_MONTH_LABEL = new Date().toLocaleDateString("en-US", {
+  month: "long",
+  year: "numeric",
+});
 
 const CATEGORY_ICONS: Record<string, IoniconsName> = {
   "Food & Dining": "restaurant-outline",
@@ -153,10 +158,13 @@ export default function BudgetScreen() {
 
   // Category dropdown state
   const [expenseCategories, setExpenseCategories] = useState<any[]>([]);
+  const [spentByCategory, setSpentByCategory] = useState<
+    Record<string, number>
+  >({});
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
 
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     const { data, error } = await supabase
       .from("bgtr_categories")
       .select("*")
@@ -168,11 +176,11 @@ export default function BudgetScreen() {
     }
 
     setExpenseCategories(data || []);
-  };
+  }, []);
 
   useEffect(() => {
     fetchCategories();
-  }, []);
+  }, [fetchCategories]);
 
   // Default to the first category once categories load, if nothing selected yet
   useEffect(() => {
@@ -180,13 +188,13 @@ export default function BudgetScreen() {
       setBudgetCategory(expenseCategories[0].name);
       setBudgetCategoryId(expenseCategories[0].id);
     }
-  }, [expenseCategories]);
+  }, [expenseCategories, budgetCategory]);
 
   const filteredCategories = expenseCategories.filter((cat) =>
     cat.name.toLowerCase().includes(categorySearch.toLowerCase())
   );
 
-  const fetchBudgets = async () => {
+  const fetchBudgets = useCallback(async () => {
     if (!user) return;
 
     const { data, error } = await supabase
@@ -200,13 +208,50 @@ export default function BudgetScreen() {
     }
 
     setBudgets(data || []);
-  };
+
+    // Sum this month's expenses per category so "spent" reflects transactions.
+    const now = new Date();
+    const startDate = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      1,
+    ).toISOString();
+    const endDate = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0,
+      23,
+      59,
+      59,
+    ).toISOString();
+
+    const { data: transactions, error: transactionsError } = await supabase
+      .from("bgtr_transactions")
+      .select("category_id, amount")
+      .eq("user_id", user.id)
+      .eq("type", "expense")
+      .gte("transaction_date", startDate)
+      .lte("transaction_date", endDate);
+
+    if (transactionsError) {
+      console.error("Error fetching monthly expenses:", transactionsError);
+      return;
+    }
+
+    const totals: Record<string, number> = {};
+    (transactions || []).forEach((transaction) => {
+      if (!transaction.category_id) return;
+      totals[transaction.category_id] =
+        (totals[transaction.category_id] || 0) + transaction.amount;
+    });
+    setSpentByCategory(totals);
+  }, [user]);
 
   useEffect(() => {
     if (user) {
       fetchBudgets();
     }
-  }, [user]);
+  }, [user, fetchBudgets]);
 
   const handleAddBudget = async () => {
     const amountValue = parseFloat(budgetAmount);
@@ -246,10 +291,13 @@ export default function BudgetScreen() {
     budgetId: string,
     newStatus: "active" | "inactive"
   ) => {
+    if (!user) return;
+
     const { error } = await supabase
       .from("bgtr_budgets")
       .update({ status: newStatus })
-      .eq("id", budgetId);
+      .eq("id", budgetId)
+      .eq("user_id", user.id);
 
     if (error) {
       console.error("Error updating budget status:", error);
@@ -271,7 +319,9 @@ export default function BudgetScreen() {
         ...b,
         categoryName: cat?.name || "Other",
         budgeted: b.budgeted_amount,
-        spent: isInactive ? b.budgeted_amount : (b.spent ?? 0),
+        spent: isInactive
+          ? b.budgeted_amount
+          : (spentByCategory[b.category_id] ?? b.spent ?? 0),
       };
     })
     .sort((a, b) => {
@@ -297,7 +347,7 @@ export default function BudgetScreen() {
           <Heading size="lg" weight="semibold">
             Monthly Budget
           </Heading>
-          <Label color={Colors.text.secondary}>June 2026</Label>
+          <Label color={Colors.text.secondary}>{CURRENT_MONTH_LABEL}</Label>
         </View>
 
         {/* Overview card */}
@@ -417,7 +467,7 @@ export default function BudgetScreen() {
         style={styles.fab}
         onPress={() => setAddBudgetVisible(true)}
       >
-        <Ionicons name="add" size={28} color={Colors.accent} />
+        <Ionicons name="add" size={28} color={Colors.background} />
       </TouchableOpacity>
 
       {/* Add Budget Modal */}
@@ -584,245 +634,3 @@ export default function BudgetScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  headerContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.lg,
-  },
-  overviewCard: {
-    marginHorizontal: Spacing.lg,
-    paddingVertical: Spacing.xl,
-    paddingHorizontal: Spacing.lg,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    borderColor: Colors.divider,
-    marginBottom: Spacing["2xl"],
-  },
-  overviewStats: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.xl,
-  },
-  statItem: {
-    flex: 1,
-    alignItems: "center",
-    gap: 4,
-  },
-  statIconWrapper: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: Colors.primary + "12",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  statDivider: {
-    width: 1,
-    height: 50,
-    backgroundColor: Colors.divider,
-  },
-  overallProgressSection: {
-    gap: Spacing.sm,
-  },
-  progressLabelRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  progressTrackLg: {
-    height: 10,
-    backgroundColor: Colors.divider,
-    borderRadius: BorderRadius.full,
-    overflow: "hidden",
-  },
-  progressFillLg: {
-    height: "100%",
-    borderRadius: BorderRadius.full,
-  },
-  categoriesContainer: {
-    paddingHorizontal: Spacing.lg,
-  },
-  sectionTitle: {
-    marginBottom: Spacing.lg,
-  },
-  card: {
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
-  },
-  categoryLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    flex: 1,
-  },
-  categoryIconBg: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  percentageBadge: {
-    paddingVertical: 3,
-    paddingHorizontal: 10,
-    borderRadius: BorderRadius.full,
-  },
-  progressTrack: {
-    height: 6,
-    backgroundColor: Colors.divider,
-    borderRadius: BorderRadius.full,
-    overflow: "hidden",
-    marginBottom: Spacing.sm,
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: BorderRadius.full,
-  },
-  warningRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  statusRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.sm,
-  },
-  fab: {
-    position: "absolute",
-    bottom: Spacing["2xl"],
-    right: Spacing.lg,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.accent,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: Colors.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  modalKeyboardView: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.35)",
-    justifyContent: "flex-end",
-  },
-  modalCard: {
-    backgroundColor: Colors.background,
-    borderTopLeftRadius: BorderRadius.xl,
-    borderTopRightRadius: BorderRadius.xl,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing["3xl"],
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-  },
-  modalFieldLabel: {
-    marginTop: Spacing.md,
-    marginBottom: Spacing.sm,
-  },
-  modalInput: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    color: Colors.text.primary,
-  },
-  errorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginTop: Spacing.md,
-  },
-  modalSaveBtn: {
-    marginTop: Spacing.xl,
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    alignItems: "center",
-  },
-  // Dropdown styles
-  dropdownTrigger: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-  },
-  dropdownTriggerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-  },
-  dropdownPanel: {
-    marginTop: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: BorderRadius.md,
-    backgroundColor: Colors.background,
-    overflow: "hidden",
-  },
-  dropdownSearchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
-  },
-  dropdownSearchInput: {
-    flex: 1,
-    paddingVertical: Spacing.xs,
-    color: Colors.text.primary,
-  },
-  dropdownList: {
-    maxHeight: 180,
-  },
-  dropdownItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  dropdownItemActive: {
-    backgroundColor: Colors.primary + "12",
-  },
-});

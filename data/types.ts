@@ -9,3 +9,22 @@ export type Transaction = {
   icon?: string;
   color?: string;
 };
+
+export type Budget = {
+  id: string;
+  category: string;
+  budgeted: number;
+  spent: number;
+  icon?: string;
+  color?: string;
+  status?: "active" | "inactive";
+};
+
+export type SavingsGoal = {
+  id: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  deadline: string;
+  icon?: string;
+};

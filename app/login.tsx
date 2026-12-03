@@ -1,7 +1,6 @@
 import { Body, Label } from "@/components/Text";
 import { Colors } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
-import { Image } from "react-native";
 // ============================================
 import { supabase } from "@/lib/supabase";
 import { hashPin } from "@/security/hash";
@@ -10,8 +9,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 
-
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
@@ -42,25 +41,48 @@ export default function PINLoginScreen() {
       const { data, error: lookupError } = await supabase
         .from("bgtr_users")
         .select("*")
-        .ilike("username", username.trim())
-        .single();
+        .ilike("username", username.trim());
 
-      if (lookupError || !data) {
+      if (lookupError || !data || data.length === 0) {
         setError("Invalid username or passkey.");
         return;
       }
 
-      const hashedPasskey = await hashPin(passkey, data.salt || "");
+      // Usernames are not guaranteed unique, and older rows may store a
+      // plaintext passkey (no salt). Try each matching row until one verifies.
+      let matchedUser: any = null;
+      let foundDeactivated = false;
 
-      if (hashedPasskey !== data.passkey) {
-        setError("Invalid username or passkey.");
+      for (const candidate of data) {
+        const isLegacyPlaintext = !candidate.salt;
+        const passkeyMatches = isLegacyPlaintext
+          ? candidate.passkey === passkey
+          : (await hashPin(passkey, candidate.salt)) === candidate.passkey;
+
+        if (!passkeyMatches) continue;
+
+        if (candidate.status === "inactive") {
+          foundDeactivated = true;
+          continue;
+        }
+
+        matchedUser = candidate;
+        break;
+      }
+
+      if (!matchedUser) {
+        setError(
+          foundDeactivated
+            ? "This account has been deactivated."
+            : "Invalid username or passkey.",
+        );
         return;
       }
 
       await signIn({
-        id: data.id,
-        username: data.username,
-        email: data.email,
+        id: matchedUser.id,
+        username: matchedUser.username,
+        email: matchedUser.email,
       });
       router.replace("/(tabs)");
     } catch (err) {
