@@ -1,5 +1,6 @@
 import { Colors } from "@/constants/theme";
 import { AuthProvider } from "@/context/AuthContext";
+import { ToastProvider } from "@/context/ToastContext";
 import {
   Inter_300Light,
   Inter_400Regular,
@@ -54,32 +55,34 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: Colors.background },
-        }}
-      >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-        <Stack.Screen name="login-setup" options={{ headerShown: false }} />
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-        <Stack.Screen name="profile" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="add-transaction"
-          options={{
-            presentation: "modal",
+      <ToastProvider>
+        <Stack
+          screenOptions={{
             headerShown: false,
+            contentStyle: { backgroundColor: Colors.background },
           }}
-        />
-      </Stack>
-      <StatusBar style="dark" />
-      {!isOnline && (
-        <View style={StyleSheet.absoluteFill}>
-          <OfflineScreen />
-        </View>
-      )}
+        >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+          <Stack.Screen name="login-setup" options={{ headerShown: false }} />
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+          <Stack.Screen name="profile" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="add-transaction"
+            options={{
+              presentation: "modal",
+              headerShown: false,
+            }}
+          />
+        </Stack>
+        <StatusBar style="dark" />
+        {!isOnline && (
+          <View style={StyleSheet.absoluteFill}>
+            <OfflineScreen />
+          </View>
+        )}
+      </ToastProvider>
     </AuthProvider>
   );
 }

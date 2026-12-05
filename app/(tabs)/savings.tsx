@@ -1,14 +1,12 @@
 import { Body, Heading, Label } from "@/components/Text";
+import { BottomSheet } from "@/components/BottomSheet";
 import { Colors, Shadows, Spacing } from "@/constants/theme";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback } from "react";
 import {
-  KeyboardAvoidingView,
-  Modal,
   Platform,
-  Pressable,
   ScrollView,
   TextInput,
   TouchableOpacity,
@@ -531,18 +529,13 @@ export default function SavingsScreen() {
       </ScrollView>
 
       {/* Add Goal Modal */}
-      <Modal
+      <BottomSheet
         visible={addGoalVisible}
-        transparent
+        onClose={handleCloseModal}
         animationType="slide"
-        onRequestClose={handleCloseModal}
+        overlayStyle={styles.modalOverlay}
+        sheetStyle={styles.modalCard}
       >
-        <KeyboardAvoidingView
-          style={styles.modalKeyboardView}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable style={styles.modalOverlay} onPress={handleCloseModal}>
-            <Pressable style={styles.modalCard} onPress={() => {}}>
               <View style={styles.modalHeader}>
                 <Heading size="md" weight="semibold">
                   {editingGoalId ? "Edit Savings Goal" : "New Savings Goal"}
@@ -626,24 +619,16 @@ export default function SavingsScreen() {
                   Save Goal
                 </Body>
               </TouchableOpacity>
-            </Pressable>
-          </Pressable>
-        </KeyboardAvoidingView>
-      </Modal>
+      </BottomSheet>
 
       {/* Add Investment Modal */}
-      <Modal
+      <BottomSheet
         visible={addInvVisible}
-        transparent
+        onClose={() => setAddInvVisible(false)}
         animationType="slide"
-        onRequestClose={() => setAddInvVisible(false)}
+        overlayStyle={styles.modalOverlay}
+        sheetStyle={styles.modalCard}
       >
-        <KeyboardAvoidingView
-          style={styles.modalKeyboardView}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable style={styles.modalOverlay} onPress={() => setAddInvVisible(false)}>
-            <Pressable style={styles.modalCard} onPress={() => {}}>
               <View style={styles.modalHeader}>
                 <Heading size="md" weight="semibold">
                   New Investment
@@ -740,10 +725,7 @@ export default function SavingsScreen() {
                   Save Investment
                 </Body>
               </TouchableOpacity>
-            </Pressable>
-          </Pressable>
-        </KeyboardAvoidingView>
-      </Modal>
+      </BottomSheet>
     </SafeAreaView>
   );
 }

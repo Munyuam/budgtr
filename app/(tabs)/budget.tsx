@@ -1,12 +1,9 @@
 import { Body, Heading, Label } from "@/components/Text";
+import { BottomSheet } from "@/components/BottomSheet";
 import { Colors, Shadows, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useState, useEffect, useCallback } from "react";
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
   ScrollView,
   Switch,
   TextInput,
@@ -471,21 +468,13 @@ export default function BudgetScreen() {
       </TouchableOpacity>
 
       {/* Add Budget Modal */}
-      <Modal
+      <BottomSheet
         visible={addBudgetVisible}
-        transparent
+        onClose={() => setAddBudgetVisible(false)}
         animationType="slide"
-        onRequestClose={() => setAddBudgetVisible(false)}
+        overlayStyle={styles.modalOverlay}
+        sheetStyle={styles.modalCard}
       >
-        <KeyboardAvoidingView
-          style={styles.modalKeyboardView}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable
-            style={styles.modalOverlay}
-            onPress={() => setAddBudgetVisible(false)}
-          >
-            <Pressable style={styles.modalCard} onPress={() => {}}>
               <View style={styles.modalHeader}>
                 <Heading size="md" weight="semibold">
                   New Budget
@@ -626,10 +615,7 @@ export default function BudgetScreen() {
                   Save Budget
                 </Body>
               </TouchableOpacity>
-            </Pressable>
-          </Pressable>
-        </KeyboardAvoidingView>
-      </Modal>
+      </BottomSheet>
     </SafeAreaView>
   );
 }

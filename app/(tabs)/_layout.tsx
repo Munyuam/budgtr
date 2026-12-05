@@ -1,7 +1,9 @@
 import { Colors } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { View } from "react-native";
+import { useMemo } from "react";
+import { Platform, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { styles } from "@/styles/tabs-layout.styles";
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>["name"];
@@ -20,11 +22,27 @@ function TabIcon({ name, focused }: { name: IoniconsName; focused: boolean }) {
 }
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+
+  const tabBarStyle = useMemo(() => {
+    if (Platform.OS === "ios") {
+      return [styles.tabBar, styles.tabBarIOS];
+    }
+
+    return [
+      styles.tabBar,
+      {
+        height: 64 + insets.bottom,
+        paddingBottom: 8 + insets.bottom,
+      },
+    ];
+  }, [insets.bottom]);
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle,
         tabBarLabelStyle: styles.tabBarLabel,
         tabBarActiveTintColor: Colors.accent,
         tabBarInactiveTintColor: Colors.text.light,

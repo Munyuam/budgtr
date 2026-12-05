@@ -143,10 +143,6 @@ export const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 8,
   },
-  modalKeyboardView: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.35)",

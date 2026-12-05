@@ -33,7 +33,7 @@ export const Button = ({
       ]}
     >
       {isLoading ? (
-        <ActivityIndicator color={variant === "primary" ? Colors.primary : Colors.primary} />
+        <ActivityIndicator color={variant === "primary" ? Colors.text.inverse : Colors.primary} />
       ) : (
         <Text
           style={[

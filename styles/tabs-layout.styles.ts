@@ -1,4 +1,4 @@
-import { StyleSheet, Platform } from "react-native";
+import { StyleSheet } from "react-native";
 import { Colors, Spacing, BorderRadius, Shadows } from "@/constants/theme";
 
 export const styles = StyleSheet.create({
@@ -6,11 +6,13 @@ export const styles = StyleSheet.create({
     backgroundColor: "transparent",
     borderTopWidth: 1,
     borderTopColor: Colors.divider,
-    height: Platform.OS === "ios" ? 88 : 64,
-    paddingBottom: Platform.OS === "ios" ? 28 : 8,
     paddingTop: 8,
     elevation: 0,
     shadowOpacity: 0,
+  },
+  tabBarIOS: {
+    height: 88,
+    paddingBottom: 28,
     marginBottom: 40,
   },
   tabBarLabel: {

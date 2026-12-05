@@ -1,18 +1,17 @@
 import { Body, Heading, Label } from "@/components/Text";
+import { BottomSheet } from "@/components/BottomSheet";
+import { TransactionDateField } from "@/components/TransactionDateField";
 import { Colors } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import SuccessToast from "@/components/SuccessToast";
-import WarningToast from "@/components/WarningToast";
-import AlertToast from "@/components/AlertToast";
+import { resolveCategoryId } from "@/lib/categories";
+import { useToast } from "@/context/ToastContext";
 
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
-  Pressable,
   SafeAreaView,
   ScrollView,
   TextInput,
@@ -28,18 +27,18 @@ export default function AddIncomeScreen() {
 
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [transactionDate, setTransactionDate] = useState(new Date());
+  const [otherLabel, setOtherLabel] = useState("");
 
   const [labelPickerVisible, setLabelPickerVisible] = useState(false);
 
   const [incomeCategories, setIncomeCategories] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
 
-//   success, warning, and alert states displayed to the user after saving income
-  const [successToastVisible, setSuccessToastVisible] = useState(false);
-  const [warningMessage, setWarningMessage] = useState("");
-  const [alertMessage, setAlertMessage] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   const { user } = useAuth();
+  const { showToast } = useToast();
 
 
   const fetchCategories = useCallback(async () => {
@@ -61,18 +60,44 @@ export default function AddIncomeScreen() {
   }, [fetchCategories]);
 
   const handleSave = async () => {
-
+    if (isSaving) return;
 
     if (!amount.trim()) {
-      console.log("Amount required");
-      setWarningMessage("Please enter an amount");
+      showToast("warning", "Please enter an amount");
+      return;
+    }
+
+    const parsedAmount = parseFloat(amount);
+
+    if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+      showToast("warning", "Please enter a valid amount");
       return;
     }
 
     if (!selectedCategory) {
-      console.log("Category required");
-      setWarningMessage("Please enter income category");
+      showToast("warning", "Please enter income category");
       return;
+    }
+
+    const isCustomCategory = selectedCategory.name === "Other";
+
+    if (isCustomCategory && !otherLabel.trim()) {
+      showToast("warning", "Please enter a category name");
+      return;
+    }
+
+    setIsSaving(true);
+
+    let categoryId = selectedCategory?.id ?? null;
+
+    if (isCustomCategory) {
+      categoryId = await resolveCategoryId(otherLabel.trim(), "income");
+
+      if (!categoryId) {
+        setIsSaving(false);
+        showToast("error", "Failed to save category");
+        return;
+      }
     }
 
     const { data, error } = await supabase
@@ -80,32 +105,30 @@ export default function AddIncomeScreen() {
       .insert([
         {
           user_id: user?.id,
-          category_id: selectedCategory?.id,
+          category_id: categoryId,
           type: "income",
-          amount: parseFloat(amount),
+          amount: parsedAmount,
           description: note.trim(),
-          transaction_date: new Date().toISOString(),
+          transaction_date: transactionDate.toISOString(),
         },
       ]);
 
-
-
     if (error) {
       console.error("Error saving income:", error);
-      setAlertMessage("Failed to save income");
+      setIsSaving(false);
+      showToast("error", "Failed to save income");
       return;
-
     }
-
 
     console.log("Income saved:", data);
 
-    setSuccessToastVisible(true);
-
-    setTimeout(() => {
-    setSuccessToastVisible  (false);
-    }, 4500);
-
+    setIsSaving(false);
+    showToast("success", "Income added successfully");
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)");
+    }
   };
 
 
@@ -233,11 +256,25 @@ export default function AddIncomeScreen() {
 
             </TouchableOpacity>
 
+            {selectedCategory?.name === "Other" && (
+              <>
+                <Label
+                  weight="semibold"
+                  color={Colors.text.primary}
+                  style={styles.fieldLabel}
+                >
+                  Specify category
+                </Label>
 
-
-
-
-
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Bonus payout"
+                  placeholderTextColor={Colors.text.light}
+                  value={otherLabel}
+                  onChangeText={setOtherLabel}
+                />
+              </>
+            )}
 
             <Label
               weight="semibold"
@@ -263,7 +300,13 @@ export default function AddIncomeScreen() {
 
             />
 
-
+            <TransactionDateField
+              value={transactionDate}
+              onChange={setTransactionDate}
+              maximumDate={new Date()}
+              labelStyle={styles.fieldLabel}
+              inputStyle={styles.input}
+            />
 
           </View>
 
@@ -274,6 +317,7 @@ export default function AddIncomeScreen() {
           <TouchableOpacity
             style={styles.saveButton}
             onPress={handleSave}
+            disabled={isSaving}
           >
 
             <Body
@@ -303,30 +347,14 @@ export default function AddIncomeScreen() {
 
 
 
-      <Modal
-
+      <BottomSheet
         visible={labelPickerVisible}
-        transparent
+        onClose={() => setLabelPickerVisible(false)}
         animationType="fade"
-
-        onRequestClose={() =>
-          setLabelPickerVisible(false)
-        }
-
+        overlayStyle={styles.pickerOverlay}
+        sheetStyle={styles.pickerContainer}
+        disableKeyboardAvoiding
       >
-
-
-        <Pressable
-
-          style={styles.pickerOverlay}
-          onPress={() =>
-            setLabelPickerVisible(false)
-          }
-
-        >
-
-
-          <View style={styles.pickerContainer}>
 
 
             <Label
@@ -354,6 +382,9 @@ export default function AddIncomeScreen() {
 
                   onPress={()=>{
                     setSelectedCategory(category);
+                    if (category.name !== "Other") {
+                      setOtherLabel("");
+                    }
                     setLabelPickerVisible(false);
                   }}
 
@@ -414,40 +445,7 @@ export default function AddIncomeScreen() {
             }
 
 
-
-          </View>
-
-
-        </Pressable>
-
-
-
-      </Modal>
-
-
-         {
-                successToastVisible && (
-                    <SuccessToast message="Income added successfully" />
-                )
-            
-              }
-              {
-                warningMessage !== "" && (
-                    <WarningToast
-                    message={warningMessage}
-                    onClose={() => setWarningMessage("")}
-                    />
-                )
-                }
-
-                {
-                alertMessage !== "" && (
-                    <AlertToast
-                    message={alertMessage}
-                    onClose={() => setAlertMessage("")}
-                    />
-                )
-                }
+      </BottomSheet>
 
     </SafeAreaView>
 

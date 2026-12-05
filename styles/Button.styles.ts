@@ -63,7 +63,7 @@ export const buttonStyles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
   primaryText: {
-    color: Colors.primary,
+    color: Colors.text.inverse,
     fontSize: Typography.sizes.base,
   },
   secondaryText: {

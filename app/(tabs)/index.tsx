@@ -3,8 +3,8 @@ import { TransactionItem } from "@/components/TransactionItem";
 import { Colors, Shadows, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useState, useEffect, useCallback } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   ActivityIndicator,
@@ -99,10 +99,11 @@ export default function DashboardScreen() {
     const { data, error } = await supabase
       .from("bgtr_transactions")
       .select(
-        "type, amount, id, transaction_date, description, bgtr_categories(name)",
+        "type, amount, id, transaction_date, created_at, description, bgtr_categories(name)",
       )
       .eq("user_id", user?.id)
-      .order("transaction_date", { ascending: false });
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false });
 
     if (error) {
       console.error("Error fetching transactions:", error);
@@ -110,8 +111,21 @@ export default function DashboardScreen() {
       return;
     }
 
-    const income = data.filter((t) => t.type === "income");
-    const expenses = data.filter((t) => t.type === "expense");
+    const sortedData = [...(data || [])].sort((a, b) => {
+      const dateDiff =
+        new Date(b.transaction_date).getTime() -
+        new Date(a.transaction_date).getTime();
+
+      if (dateDiff !== 0) return dateDiff;
+
+      return (
+        new Date(b.created_at ?? b.transaction_date).getTime() -
+        new Date(a.created_at ?? a.transaction_date).getTime()
+      );
+    });
+
+    const income = sortedData.filter((t) => t.type === "income");
+    const expenses = sortedData.filter((t) => t.type === "expense");
 
     const totalIncome = income.reduce((sum, t) => sum + t.amount, 0);
     const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
@@ -122,7 +136,7 @@ export default function DashboardScreen() {
 
     // update recent transactions
     setRecentTransactions(
-      data.slice(0, 5).map((row: any) => ({
+      sortedData.slice(0, 5).map((row: any) => ({
         id: row.id,
         label: row.description || "Transaction",
         category: row.bgtr_categories?.name || "Uncategorized",
@@ -140,9 +154,11 @@ export default function DashboardScreen() {
     setLoading(false);
   }, [user]);
 
-  useEffect(() => {
-    calculateTotalBalance();
-  }, [calculateTotalBalance]);
+  useFocusEffect(
+    useCallback(() => {
+      calculateTotalBalance();
+    }, [calculateTotalBalance]),
+  );
 
 
   return (

@@ -1,4 +1,5 @@
 import { Body, Heading, Label } from "@/components/Text";
+import { BottomSheet } from "@/components/BottomSheet";
 import SuccessToast from "@/components/SuccessToast";
 import { Colors, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
@@ -9,10 +10,7 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
-  Pressable,
   ScrollView,
   TextInput,
   TouchableOpacity,
@@ -309,7 +307,7 @@ export default function ProfileScreen() {
     ) : null;
 
   return (
-    <SafeAreaView style={styles.container} edges={["top"]}>
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -547,25 +545,15 @@ export default function ProfileScreen() {
       {successMessage ? <SuccessToast message={successMessage} /> : null}
 
       {/* Edit details modal */}
-      <Modal
+      <BottomSheet
         visible={editVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
+        onClose={() => {
           if (!editSaving) setEditVisible(false);
         }}
+        animationType="slide"
+        overlayStyle={styles.modalOverlay}
+        sheetStyle={styles.sheetCard}
       >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable
-            style={{ flex: 1 }}
-            onPress={() => {
-              if (!editSaving) setEditVisible(false);
-            }}
-          />
-          <View style={styles.sheetCard}>
             <View style={styles.modalHeaderRow}>
               <Heading size="md" weight="semibold">
                 Edit details
@@ -647,30 +635,18 @@ export default function ProfileScreen() {
                 )}
               </TouchableOpacity>
             </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      </BottomSheet>
 
       {/* Change passkey modal */}
-      <Modal
+      <BottomSheet
         visible={passkeyVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
+        onClose={() => {
           if (!passkeySaving) setPasskeyVisible(false);
         }}
+        animationType="slide"
+        overlayStyle={styles.modalOverlay}
+        sheetStyle={styles.sheetCard}
       >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-        >
-          <Pressable
-            style={{ flex: 1 }}
-            onPress={() => {
-              if (!passkeySaving) setPasskeyVisible(false);
-            }}
-          />
-          <View style={styles.sheetCard}>
             <View style={styles.modalHeaderRow}>
               <Heading size="md" weight="semibold">
                 Change passkey
@@ -774,9 +750,7 @@ export default function ProfileScreen() {
                 )}
               </TouchableOpacity>
             </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      </BottomSheet>
 
       {/* Deactivate modal */}
       <Modal

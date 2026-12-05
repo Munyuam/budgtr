@@ -11,13 +11,13 @@ import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   TextInput,
   TouchableOpacity,
   View,
   Image,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { pinSetupStyles as styles } from "@/styles/login-setup.styles";
 
 export default function PINSetupScreen() {

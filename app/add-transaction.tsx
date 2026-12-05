@@ -1,21 +1,23 @@
 import { Button } from "@/components/Button";
 import { Body, Heading, Label } from "@/components/Text";
+import { TransactionDateField } from "@/components/TransactionDateField";
 import { Colors, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import SuccessToast from "@/components/SuccessToast";
+import { useToast } from "@/context/ToastContext";
+import { resolveCategoryId } from "@/lib/categories";
 import {
   KeyboardAvoidingView,
   Platform,
-  SafeAreaView,
   ScrollView,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { addTransactionStyles as styles } from "@/styles/add-transaction.styles";
 
 const CATEGORY_CHIPS = [
@@ -81,54 +83,89 @@ export default function AddTransactionScreen() {
   const [amount, setAmount] = useState("0");
   const [labelText, setLabelText] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("1");
+  const [otherCategory, setOtherCategory] = useState("");
   const [note, setNote] = useState("");
-  const [showToast, setShowToast] = useState(false);
+  const [transactionDate, setTransactionDate] = useState(new Date());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { showToast } = useToast();
 
   const chips = isIncome ? INCOME_CATEGORY_CHIPS : CATEGORY_CHIPS;
+  const selectedChipLabel = chips.find(
+    (chip) => chip.id === selectedCategory,
+  )?.label;
+  const isCustomCategory = selectedChipLabel === "Other";
 
   const handleSave = async () => {
+    if (isSubmitting) return;
+
     try {
       const parsedAmount = parseFloat(amount);
-      if (isNaN(parsedAmount) || parsedAmount <= 0) return;
+      if (isNaN(parsedAmount) || parsedAmount <= 0) {
+        showToast("warning", "Please enter a valid amount");
+        return;
+      }
 
       if (!user) {
-        setIsSubmitting(false);
+        showToast("error", "You must be signed in to save a transaction");
+        return;
+      }
+
+      const selectedChip = chips.find((c) => c.id === selectedCategory);
+      const categoryLabel = selectedChip ? selectedChip.label : "Other";
+      const customCategory = otherCategory.trim();
+
+      if (categoryLabel === "Other" && !customCategory) {
+        showToast("warning", "Please enter a category name");
         return;
       }
 
       setIsSubmitting(true);
-      const selectedChip = chips.find((c) => c.id === selectedCategory);
-      const categoryLabel = selectedChip ? selectedChip.label : "Other";
+
+      let categoryId: string | null = null;
+
+      if (categoryLabel === "Other") {
+        categoryId = await resolveCategoryId(customCategory, transactionType);
+
+        if (!categoryId) {
+          setIsSubmitting(false);
+          showToast("error", "Failed to save category");
+          return;
+        }
+      }
 
       const { error } = await supabase.from("bgtr_transactions").insert({
         user_id: user.id,
+        category_id: categoryId,
         type: transactionType,
         amount: parsedAmount,
-        description: labelText.trim() || note.trim() || categoryLabel,
-        transaction_date: new Date().toISOString(),
+        description:
+          labelText.trim() ||
+          note.trim() ||
+          (categoryLabel === "Other" ? customCategory : categoryLabel),
+        transaction_date: transactionDate.toISOString(),
       });
 
       if (error) {
         console.error("Error saving transaction:", error);
         setIsSubmitting(false);
+        showToast("error", `Failed to save ${transactionType}`);
         return;
       }
 
-      if (isIncome) {
-        setShowToast(true);
-        setTimeout(() => {
-          setShowToast(false);
-          setIsSubmitting(false);
-          router.back();
-        }, 1500);
-      } else {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
+      showToast(
+        "success",
+        `${isIncome ? "Income" : "Expense"} added successfully`,
+      );
+      if (router.canGoBack()) {
         router.back();
+      } else {
+        router.replace("/(tabs)");
       }
     } catch (error) {
       console.error("Error saving transaction:", error);
       setIsSubmitting(false);
+      showToast("error", `Failed to save ${transactionType}`);
     }
   };
 
@@ -278,11 +315,39 @@ export default function AddTransactionScreen() {
                   label={chip.label}
                   iconName={chip.iconName}
                   selected={selectedCategory === chip.id}
-                  onPress={() => setSelectedCategory(chip.id)}
+                  onPress={() => {
+                    setSelectedCategory(chip.id);
+                    if (chip.label !== "Other") {
+                      setOtherCategory("");
+                    }
+                  }}
                 />
               ))}
             </View>
           </View>
+
+          {isCustomCategory && (
+            <View style={styles.fieldSection}>
+              <Label weight="semibold" color={Colors.text.primary}>
+                Specify category
+              </Label>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g., Car repair"
+                placeholderTextColor={Colors.text.light}
+                value={otherCategory}
+                onChangeText={setOtherCategory}
+              />
+            </View>
+          )}
+
+          <TransactionDateField
+            value={transactionDate}
+            onChange={setTransactionDate}
+            maximumDate={new Date()}
+            containerStyle={styles.fieldSection}
+            inputStyle={styles.input}
+          />
 
           {/* Note */}
           <View style={styles.fieldSection}>
@@ -314,7 +379,6 @@ export default function AddTransactionScreen() {
             isLoading={isSubmitting}
           />
         </View>
-        {showToast && <SuccessToast message="Income saved successfully" />}
       </SafeAreaView>
     </KeyboardAvoidingView>
   );

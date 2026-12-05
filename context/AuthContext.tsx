@@ -9,11 +9,17 @@ import React, {
     useMemo,
     useState,
 } from "react";
+import { AppState } from "react-native";
 
 export interface AuthUser {
   id: string;
   username: string;
   email: string;
+}
+
+interface StoredSession {
+  user: AuthUser;
+  expiresAt: number;
 }
 
 interface AuthContextValue {
@@ -26,12 +32,13 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const SESSION_KEY = "budgtr_session";
+const SESSION_DURATION_MS = 60 * 60 * 1000;
 
-async function readStoredSession(): Promise<AuthUser | null> {
+async function getSessionValue(): Promise<string | null> {
   try {
     const storedValue = await SecureStore.getItemAsync(SESSION_KEY);
     if (storedValue) {
-      return JSON.parse(storedValue) as AuthUser;
+      return storedValue;
     }
   } catch (error) {
     console.warn(
@@ -41,16 +48,42 @@ async function readStoredSession(): Promise<AuthUser | null> {
   }
 
   try {
-    const fallbackValue = await AsyncStorage.getItem(SESSION_KEY);
-    return fallbackValue ? (JSON.parse(fallbackValue) as AuthUser) : null;
+    return await AsyncStorage.getItem(SESSION_KEY);
   } catch (error) {
     console.warn("AsyncStorage read failed", error);
     return null;
   }
 }
 
-async function writeStoredSession(user: AuthUser) {
-  const value = JSON.stringify(user);
+async function readStoredSession(): Promise<StoredSession | null> {
+  const storedValue = await getSessionValue();
+  if (!storedValue) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(storedValue) as Partial<StoredSession>;
+
+    if (!parsed.user || typeof parsed.expiresAt !== "number") {
+      await clearStoredSession();
+      return null;
+    }
+
+    if (Date.now() >= parsed.expiresAt) {
+      await clearStoredSession();
+      return null;
+    }
+
+    return parsed as StoredSession;
+  } catch (error) {
+    console.warn("Session parsing failed", error);
+    await clearStoredSession();
+    return null;
+  }
+}
+
+async function writeStoredSession(session: StoredSession) {
+  const value = JSON.stringify(session);
 
   try {
     await SecureStore.setItemAsync(SESSION_KEY, value);
@@ -84,13 +117,17 @@ async function clearStoredSession() {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const segments = useSegments();
 
   useEffect(() => {
     const bootstrapSession = async () => {
-      const storedUser = await readStoredSession();
-      setUser(storedUser);
+      const storedSession = await readStoredSession();
+      if (storedSession) {
+        setUser(storedSession.user);
+        setExpiresAt(storedSession.expiresAt);
+      }
       setLoading(false);
     };
 
@@ -124,30 +161,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loading, segments, user]);
 
-  const signIn = async (nextUser: AuthUser) => {
+  const signIn = useCallback(async (nextUser: AuthUser) => {
+    const nextExpiresAt = Date.now() + SESSION_DURATION_MS;
     setUser(nextUser);
-    await writeStoredSession(nextUser);
-  };
+    setExpiresAt(nextExpiresAt);
+    await writeStoredSession({ user: nextUser, expiresAt: nextExpiresAt });
+  }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     setUser(null);
+    setExpiresAt(null);
     await clearStoredSession();
     router.replace("/login");
-  };
+  }, []);
 
   const updateUser = useCallback(
     async (updates: Partial<Pick<AuthUser, "username" | "email">>) => {
-      if (!user) return;
+      if (!user || expiresAt === null) return;
       const nextUser = { ...user, ...updates };
       setUser(nextUser);
-      await writeStoredSession(nextUser);
+      await writeStoredSession({ user: nextUser, expiresAt });
     },
-    [user],
+    [user, expiresAt],
   );
+
+  useEffect(() => {
+    if (!user || expiresAt === null) {
+      return;
+    }
+
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) {
+      void signOut();
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      void signOut();
+    }, remaining);
+
+    return () => clearTimeout(timeout);
+  }, [user, expiresAt, signOut]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (
+        state === "active" &&
+        user &&
+        expiresAt !== null &&
+        Date.now() >= expiresAt
+      ) {
+        void signOut();
+      }
+    });
+
+    return () => subscription.remove();
+  }, [user, expiresAt, signOut]);
 
   const value = useMemo(
     () => ({ user, loading, signIn, signOut, updateUser }),
-    [user, loading, updateUser],
+    [user, loading, signIn, signOut, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

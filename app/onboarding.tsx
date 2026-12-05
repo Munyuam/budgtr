@@ -26,10 +26,10 @@ const slides = [
   },
 
   {
-    iconName: "cloud-offline" as const,
-    title: "Works offline, always.",
+    iconName: "trending-up" as const,
+    title: "Grow your savings.",
     subtitle:
-      "Your data stays on your device. Sync to the cloud whenever you're ready.",
+      "Set savings goals and track your progress month after month.",
   },
 ];
 

@@ -1,18 +1,17 @@
 import { Body, Heading, Label } from "@/components/Text";
+import { BottomSheet } from "@/components/BottomSheet";
+import { TransactionDateField } from "@/components/TransactionDateField";
 import { Colors } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import SuccessToast from "@/components/SuccessToast";
-import WarningToast from "@/components/WarningToast";
-import AlertToast from "@/components/AlertToast";
+import { resolveCategoryId } from "@/lib/categories";
+import { useToast } from "@/context/ToastContext";
 
 import {
   KeyboardAvoidingView,
-  Modal,
   Platform,
-  Pressable,
   SafeAreaView,
   ScrollView,
   Text,
@@ -28,17 +27,17 @@ export default function AddExpenseScreen() {
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
+  const [transactionDate, setTransactionDate] = useState(new Date());
   const [otherLabel, setOtherLabel] = useState("");
   const [labelPickerVisible, setLabelPickerVisible] = useState(false);
 
   const [expenseCategories, setExpenseCategories] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
 
-  const [successToastVisible, setSuccessToastVisible] = useState(false);
-  const [warningMessage, setWarningMessage] = useState("");
-  const [alertMessage, setAlertMessage] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
 
   const { user } = useAuth();
+  const { showToast } = useToast();
 
   const fetchCategories = useCallback(async () => {
     const { data, error } = await supabase
@@ -60,50 +59,71 @@ export default function AddExpenseScreen() {
 
 
   const handleSave = async () => {
-    const finalCategory = category === "Other" ? otherLabel.trim() : category;
+    if (isSaving) return;
 
+    const isCustomCategory = category === "Other";
+    const finalCategory = isCustomCategory ? otherLabel.trim() : category;
 
     if (!amount.trim()) {
-      setWarningMessage("Please enter an amount");
+      showToast("warning", "Please enter an amount");
       return;
     }
-    
-    if (!finalCategory) {
-      setWarningMessage("Please enter category")
+
+    const parsedAmount = parseFloat(amount);
+
+    if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+      showToast("warning", "Please enter a valid amount");
       return;
+    }
+
+    if (!finalCategory) {
+      showToast("warning", "Please enter category");
+      return;
+    }
+
+    setIsSaving(true);
+
+    let categoryId = selectedCategory?.id ?? null;
+
+    if (isCustomCategory) {
+      categoryId = await resolveCategoryId(finalCategory, "expense");
+
+      if (!categoryId) {
+        setIsSaving(false);
+        showToast("error", "Failed to save category");
+        return;
+      }
     }
 
     const { data, error } = await supabase
-          .from("bgtr_transactions")
-          .insert([
-            {
-              user_id: user?.id,
-              category_id: selectedCategory?.id,
-              type: "expense",
-              amount: parseFloat(amount),
-              description: note.trim(),
-              transaction_date: new Date().toISOString(),
-            },
-          ]);
-    
-    
-    
-        if (error) {
-          console.error("Error saving expense:", error);
-          setAlertMessage("Failed to save expense");
-          return;
-    
-        }
-    
-    
-        console.log("Expense saved:", data);
-    
-        setSuccessToastVisible(true);
-    
-        setTimeout(() => {
-        setSuccessToastVisible  (false);
-        }, 4500);
+      .from("bgtr_transactions")
+      .insert([
+        {
+          user_id: user?.id,
+          category_id: categoryId,
+          type: "expense",
+          amount: parsedAmount,
+          description: note.trim(),
+          transaction_date: transactionDate.toISOString(),
+        },
+      ]);
 
+    if (error) {
+      console.error("Error saving expense:", error);
+      setIsSaving(false);
+      showToast("error", "Failed to save expense");
+      return;
+    }
+
+    console.log("Expense saved:", data);
+
+    setIsSaving(false);
+    showToast("success", "Expense added successfully");
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/(tabs)");
+    }
   };
 
   return (
@@ -215,9 +235,21 @@ export default function AddExpenseScreen() {
               value={note}
               onChangeText={setNote}
             />
+
+            <TransactionDateField
+              value={transactionDate}
+              onChange={setTransactionDate}
+              maximumDate={new Date()}
+              labelStyle={styles.fieldLabel}
+              inputStyle={styles.input}
+            />
           </View>
 
-          <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
+          <TouchableOpacity
+            style={styles.saveButton}
+            onPress={handleSave}
+            disabled={isSaving}
+          >
             <Body size="md" weight="semibold" color={Colors.text.inverse}>
               Save Expense
             </Body>
@@ -226,17 +258,14 @@ export default function AddExpenseScreen() {
       </KeyboardAvoidingView>
 
       {/* Label picker modal */}
-      <Modal
+      <BottomSheet
         visible={labelPickerVisible}
-        transparent
+        onClose={() => setLabelPickerVisible(false)}
         animationType="fade"
-        onRequestClose={() => setLabelPickerVisible(false)}
+        overlayStyle={styles.pickerOverlay}
+        sheetStyle={styles.pickerContainer}
+        disableKeyboardAvoiding
       >
-        <Pressable
-          style={styles.pickerOverlay}
-          onPress={() => setLabelPickerVisible(false)}
-        >
-          <View style={styles.pickerContainer}>
             <Label
               weight="semibold"
               color={Colors.text.primary}
@@ -263,6 +292,10 @@ export default function AddExpenseScreen() {
                 setSelectedCategory(category);
 
                 setCategory(category.name);
+
+                if (category.name !== "Other") {
+                  setOtherLabel("");
+                }
 
                 setLabelPickerVisible(false);
 
@@ -309,33 +342,7 @@ export default function AddExpenseScreen() {
             ))}
 
             </ScrollView>
-          </View>
-        </Pressable>
-      </Modal>
-
-      {
-        successToastVisible && (
-            <SuccessToast message="Expense added successfully" />
-        )
-    
-      }
-     {
-     warningMessage !== "" && (
-        <WarningToast
-        message={warningMessage}
-        onClose={() => setWarningMessage("")}
-        />
-    )
-    }
-
-    {
-    alertMessage !== "" && (
-        <AlertToast
-        message={alertMessage}
-        onClose={() => setAlertMessage("")}
-        />
-    )
-    }
+      </BottomSheet>
     </SafeAreaView>
   );
 }
