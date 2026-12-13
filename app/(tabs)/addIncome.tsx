@@ -7,6 +7,11 @@ import { router } from "expo-router";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { resolveCategoryId } from "@/lib/categories";
+import {
+  fetchAccounts,
+  formatAccountName,
+  pickDefaultAccount,
+} from "@/lib/accounts";
 import { useToast } from "@/context/ToastContext";
 
 import {
@@ -35,6 +40,10 @@ export default function AddIncomeScreen() {
   const [incomeCategories, setIncomeCategories] = useState<any[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
 
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState<any>(null);
+  const [accountPickerVisible, setAccountPickerVisible] = useState(false);
+
   const [isSaving, setIsSaving] = useState(false);
 
   const { user } = useAuth();
@@ -59,6 +68,18 @@ export default function AddIncomeScreen() {
     fetchCategories();
   }, [fetchCategories]);
 
+  const loadAccounts = useCallback(async () => {
+    if (!user) return;
+
+    const data = await fetchAccounts(user.id);
+    setAccounts(data);
+    setSelectedAccount(pickDefaultAccount(data));
+  }, [user]);
+
+  useEffect(() => {
+    loadAccounts();
+  }, [loadAccounts]);
+
   const handleSave = async () => {
     if (isSaving) return;
 
@@ -76,6 +97,11 @@ export default function AddIncomeScreen() {
 
     if (!selectedCategory) {
       showToast("warning", "Please enter income category");
+      return;
+    }
+
+    if (!selectedAccount) {
+      showToast("warning", "Please select an account");
       return;
     }
 
@@ -105,6 +131,7 @@ export default function AddIncomeScreen() {
       .insert([
         {
           user_id: user?.id,
+          account_id: selectedAccount.id,
           category_id: categoryId,
           type: "income",
           amount: parsedAmount,
@@ -207,9 +234,35 @@ export default function AddIncomeScreen() {
 
             />
 
+            <Label
+              weight="semibold"
+              color={Colors.text.primary}
+              style={styles.fieldLabel}
+            >
+              Account
+              <Label color={Colors.status.danger}>*</Label>
+            </Label>
 
-
-
+            <TouchableOpacity
+              style={styles.dropdownRow}
+              onPress={() => setAccountPickerVisible(true)}
+            >
+              <Body
+                size="md"
+                color={
+                  selectedAccount ? Colors.text.primary : Colors.text.light
+                }
+              >
+                {selectedAccount
+                  ? formatAccountName(selectedAccount.name)
+                  : "Select account"}
+              </Body>
+              <Ionicons
+                name="chevron-down"
+                size={20}
+                color={Colors.text.primary}
+              />
+            </TouchableOpacity>
 
             <Label
               weight="semibold"
@@ -346,6 +399,62 @@ export default function AddIncomeScreen() {
 
 
 
+
+      <BottomSheet
+        visible={accountPickerVisible}
+        onClose={() => setAccountPickerVisible(false)}
+        animationType="fade"
+        overlayStyle={styles.pickerOverlay}
+        sheetStyle={styles.pickerContainer}
+        disableKeyboardAvoiding
+      >
+        <Label
+          weight="semibold"
+          color={Colors.text.primary}
+          style={styles.pickerTitle}
+        >
+          Select account
+        </Label>
+
+        {accounts.map((account) => (
+          <TouchableOpacity
+            key={account.id}
+            style={styles.pickerItem}
+            onPress={() => {
+              setSelectedAccount(account);
+              setAccountPickerVisible(false);
+            }}
+          >
+            <Body
+              size="md"
+              color={
+                selectedAccount?.id === account.id
+                  ? Colors.primary
+                  : Colors.text.primary
+              }
+              weight={
+                selectedAccount?.id === account.id ? "semibold" : "regular"
+              }
+            >
+              {formatAccountName(account.name)}
+            </Body>
+
+            {selectedAccount?.id === account.id && (
+              <Ionicons name="checkmark" size={18} color={Colors.primary} />
+            )}
+          </TouchableOpacity>
+        ))}
+
+        {accounts.length === 0 && (
+          <Body
+            size="md"
+            color={Colors.text.secondary}
+            style={styles.pickerTitle}
+          >
+            No accounts available.
+          </Body>
+        )}
+      </BottomSheet>
 
       <BottomSheet
         visible={labelPickerVisible}

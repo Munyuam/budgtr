@@ -29,7 +29,22 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: Spacing.sm,
     marginBottom: Spacing.md,
+  },
+  balanceAccountChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    maxWidth: 170,
+    backgroundColor: "rgba(255,255,255,0.14)",
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: BorderRadius.full,
+  },
+  balanceAccountName: {
+    flexShrink: 1,
+    fontSize: 12,
   },
   balanceBadge: {
     flexDirection: "row",

@@ -20,14 +20,24 @@ export const profileStyles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: Colors.surface,
   },
+  menuButton: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.full,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: Colors.surface,
+  },
   headerTitle: {
     flex: 1,
     textAlign: "center",
-    marginRight: 40,
   },
   content: {
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing["4xl"],
+  },
+  hiddenSection: {
+    display: "none",
   },
 
   // Hero card
@@ -155,6 +165,61 @@ export const profileStyles = StyleSheet.create({
     marginLeft: Spacing.xs,
   },
 
+  // Dashboard account picker
+  accountPickerList: {
+    marginTop: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  accountOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.divider,
+    backgroundColor: Colors.background,
+  },
+  accountOptionActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + "08",
+  },
+  accountOptionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.primary + "12",
+  },
+  accountOptionInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  accountOptionNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  accountBadge: {
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: BorderRadius.full,
+    backgroundColor: Colors.primary + "12",
+  },
+  accountPickerLoading: {
+    paddingVertical: Spacing["3xl"],
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  accountPickerEmpty: {
+    paddingVertical: Spacing["3xl"],
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+
   // Buttons
   signOutButton: {
     flexDirection: "row",
@@ -167,6 +232,15 @@ export const profileStyles = StyleSheet.create({
     borderColor: Colors.divider,
     paddingVertical: Spacing.lg,
     marginBottom: Spacing["2xl"],
+  },
+  dangerCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius["2xl"],
+    padding: Spacing.lg,
+    marginBottom: Spacing["2xl"],
+    borderWidth: 1,
+    borderColor: Colors.status.danger + "33",
+    gap: Spacing.lg,
   },
   dangerButton: {
     flexDirection: "row",
@@ -258,6 +332,10 @@ export const profileStyles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     fontSize: 16,
   },
+  forgotPasskeyLink: {
+    alignSelf: "flex-end",
+    marginTop: Spacing.lg,
+  },
   modalActions: {
     flexDirection: "row",
     gap: Spacing.md,
@@ -278,5 +356,61 @@ export const profileStyles = StyleSheet.create({
   },
   confirmButton: {
     backgroundColor: Colors.status.danger,
+  },
+
+  // Sections drawer
+  drawerRoot: {
+    flex: 1,
+  },
+  drawerBackdrop: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  drawerBackdropPress: {
+    flex: 1,
+  },
+  drawerPanel: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: Colors.background,
+    ...Shadows.lg,
+  },
+  drawerSafe: {
+    flex: 1,
+  },
+  drawerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
+  drawerList: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing["3xl"],
+    gap: Spacing.xs,
+  },
+  drawerItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+  },
+  drawerItemActive: {
+    backgroundColor: Colors.primary + "0F",
+  },
+  drawerItemDangerActive: {
+    backgroundColor: Colors.status.danger + "0F",
   },
 });

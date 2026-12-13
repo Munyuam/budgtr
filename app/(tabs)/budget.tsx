@@ -4,6 +4,7 @@ import { Colors, Shadows, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useState, useEffect, useCallback } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   Switch,
   TextInput,
@@ -146,6 +147,7 @@ const BudgetCard = ({ budget, onToggleStatus }: BudgetCardProps) => {
 
 export default function BudgetScreen() {
   const [budgets, setBudgets] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [addBudgetVisible, setAddBudgetVisible] = useState(false);
   const [budgetCategory, setBudgetCategory] = useState("");
   const [budgetCategoryId, setBudgetCategoryId] = useState<string | null>(null);
@@ -192,7 +194,12 @@ export default function BudgetScreen() {
   );
 
   const fetchBudgets = useCallback(async () => {
-    if (!user) return;
+    if (!user) {
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
 
     const { data, error } = await supabase
       .from("bgtr_budgets")
@@ -201,6 +208,7 @@ export default function BudgetScreen() {
 
     if (error) {
       console.error("Error fetching budgets:", error);
+      setIsLoading(false);
       return;
     }
 
@@ -232,6 +240,7 @@ export default function BudgetScreen() {
 
     if (transactionsError) {
       console.error("Error fetching monthly expenses:", transactionsError);
+      setIsLoading(false);
       return;
     }
 
@@ -242,11 +251,14 @@ export default function BudgetScreen() {
         (totals[transaction.category_id] || 0) + transaction.amount;
     });
     setSpentByCategory(totals);
+    setIsLoading(false);
   }, [user]);
 
   useEffect(() => {
     if (user) {
       fetchBudgets();
+    } else {
+      setIsLoading(false);
     }
   }, [user, fetchBudgets]);
 
@@ -347,8 +359,15 @@ export default function BudgetScreen() {
           <Label color={Colors.text.secondary}>{CURRENT_MONTH_LABEL}</Label>
         </View>
 
-        {/* Overview card */}
-        <View style={[styles.overviewCard, Shadows.md]}>
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+            <Label color={Colors.text.secondary}>Loading budget...</Label>
+          </View>
+        ) : (
+          <>
+            {/* Overview card */}
+            <View style={[styles.overviewCard, Shadows.md]}>
           <View style={styles.overviewStats}>
             <View style={styles.statItem}>
               <View style={styles.statIconWrapper}>
@@ -454,7 +473,9 @@ export default function BudgetScreen() {
               </Label>
             </View>
           )}
-        </View>
+            </View>
+          </>
+        )}
 
         <View style={{ height: Spacing["3xl"] }} />
       </ScrollView>

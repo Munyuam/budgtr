@@ -4,16 +4,21 @@ import SuccessToast from "@/components/SuccessToast";
 import { Colors, Spacing } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { fetchAccounts, formatAccountName } from "@/lib/accounts";
+import { Account } from "@/data/types";
 import { generateSalt, hashPin } from "@/security/hash";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Modal,
+  Pressable,
   ScrollView,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -26,6 +31,7 @@ interface Profile {
   role?: string | null;
   status?: string | null;
   created_at?: string | null;
+  dashboard_account_id?: string | null;
 }
 
 const formatRole = (role?: string | null) => {
@@ -44,8 +50,51 @@ const formatDate = (value?: string | null) => {
 
 const onlyDigits = (value: string) => value.replace(/\D/g, "").slice(0, 4);
 
+type ProfileSection = "details" | "preferences" | "security" | "deactivate";
+
+interface ProfileSectionItem {
+  key: ProfileSection;
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  danger?: boolean;
+}
+
+const PROFILE_SECTIONS: ProfileSectionItem[] = [
+  {
+    key: "details",
+    label: "Account details",
+    icon: "person-outline",
+  },
+  {
+    key: "preferences",
+    label: "Preferences",
+    icon: "options-outline",
+  },
+  {
+    key: "security",
+    label: "Security",
+    icon: "shield-checkmark-outline",
+  },
+  {
+    key: "deactivate",
+    label: "Deactivate account",
+    icon: "trash-outline",
+    danger: true,
+  },
+];
+
 export default function ProfileScreen() {
   const { user, signOut, updateUser } = useAuth();
+
+  const { width: windowWidth } = useWindowDimensions();
+  const drawerWidth = Math.min(300, windowWidth * 0.82);
+  const drawerTranslateX = useRef(new Animated.Value(-drawerWidth)).current;
+  const drawerBackdropOpacity = useRef(new Animated.Value(0)).current;
+  const contentScrollRef = useRef<ScrollView>(null);
+
+  const [activeSection, setActiveSection] = useState<ProfileSection>("details");
+  const [drawerVisible, setDrawerVisible] = useState(false);
+
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -70,6 +119,14 @@ export default function ProfileScreen() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [dashboardPickerVisible, setDashboardPickerVisible] = useState(false);
+  const [dashboardSavingId, setDashboardSavingId] = useState<string | null>(
+    null,
+  );
+  const [dashboardError, setDashboardError] = useState("");
+
   const showSuccess = useCallback((message: string) => {
     if (successTimer.current) clearTimeout(successTimer.current);
     setSuccessMessage(message);
@@ -82,6 +139,44 @@ export default function ProfileScreen() {
     };
   }, []);
 
+  const openDrawer = () => {
+    drawerTranslateX.setValue(-drawerWidth);
+    setDrawerVisible(true);
+    Animated.parallel([
+      Animated.timing(drawerTranslateX, {
+        toValue: 0,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+      Animated.timing(drawerBackdropOpacity, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closeDrawer = () => {
+    Animated.parallel([
+      Animated.timing(drawerTranslateX, {
+        toValue: -drawerWidth,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(drawerBackdropOpacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setDrawerVisible(false));
+  };
+
+  const handleSelectSection = (section: ProfileSection) => {
+    setActiveSection(section);
+    contentScrollRef.current?.scrollTo({ y: 0, animated: false });
+    closeDrawer();
+  };
+
   const fetchProfile = useCallback(async () => {
     if (!user) {
       setLoading(false);
@@ -93,7 +188,9 @@ export default function ProfileScreen() {
 
     const { data, error } = await supabase
       .from("bgtr_users")
-      .select("id, username, email, role, status, created_at")
+      .select(
+        "id, username, email, role, status, created_at, dashboard_account_id",
+      )
       .eq("id", user.id)
       .single();
 
@@ -111,10 +208,72 @@ export default function ProfileScreen() {
     fetchProfile();
   }, [fetchProfile]);
 
+  const loadAccounts = useCallback(async () => {
+    if (!user) return;
+    setAccountsLoading(true);
+    const data = await fetchAccounts(user.id);
+    setAccounts(data);
+    setAccountsLoading(false);
+  }, [user]);
+
+  useEffect(() => {
+    loadAccounts();
+  }, [loadAccounts]);
+
   const username = profile?.username || user?.username || "User";
   const email = profile?.email || user?.email || "";
   const isActive = (profile?.status ?? "active") !== "inactive";
   const initial = username.trim().charAt(0).toUpperCase() || "U";
+
+  const preferredDashboardAccountId = accounts.some(
+    (account) => account.id === profile?.dashboard_account_id,
+  )
+    ? profile?.dashboard_account_id ?? null
+    : null;
+
+  const selectedDashboardAccountId =
+    preferredDashboardAccountId ??
+    accounts.find((account) => account.is_default)?.id ??
+    accounts[0]?.id ??
+    null;
+
+  const selectedDashboardAccount =
+    accounts.find((account) => account.id === selectedDashboardAccountId) ??
+    null;
+
+  const openDashboardPicker = () => {
+    setDashboardError("");
+    setDashboardPickerVisible(true);
+    loadAccounts();
+  };
+
+  const handleSelectDashboardAccount = async (accountId: string) => {
+    if (!user || dashboardSavingId) return;
+
+    setDashboardSavingId(accountId);
+    setDashboardError("");
+
+    const { error } = await supabase
+      .from("bgtr_users")
+      .update({ dashboard_account_id: accountId })
+      .eq("id", user.id);
+
+    if (error) {
+      console.error("Error updating dashboard account:", error);
+      setDashboardError(
+        "Could not update your dashboard account. Please try again.",
+      );
+      setDashboardSavingId(null);
+      return;
+    }
+
+    setProfile((prev) =>
+      prev ? { ...prev, dashboard_account_id: accountId } : prev,
+    );
+    setDashboardSavingId(null);
+    setDashboardPickerVisible(false);
+    showSuccess("Dashboard account updated.");
+  };
 
   const openEditDetails = () => {
     setEditUsername(username);
@@ -127,7 +286,7 @@ export default function ProfileScreen() {
     if (!user) return;
 
     const nextUsername = editUsername.trim();
-    const nextEmail = editEmail.trim();
+    const nextEmail = editEmail.trim().toLowerCase();
 
     setEditError("");
 
@@ -318,6 +477,13 @@ export default function ProfileScreen() {
         <Heading size="md" weight="semibold" style={styles.headerTitle}>
           Profile
         </Heading>
+        <TouchableOpacity
+          style={styles.menuButton}
+          onPress={openDrawer}
+          accessibilityLabel="Open profile sections"
+        >
+          <Ionicons name="menu" size={22} color={Colors.primary} />
+        </TouchableOpacity>
       </View>
 
       {loading ? (
@@ -327,6 +493,7 @@ export default function ProfileScreen() {
         </View>
       ) : (
         <ScrollView
+          ref={contentScrollRef}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
@@ -400,10 +567,15 @@ export default function ProfileScreen() {
           </View>
 
           {/* Account details */}
-          <Heading size="sm" weight="semibold" style={styles.sectionTitle}>
-            Account details
-          </Heading>
-          <View style={styles.card}>
+          <View style={activeSection !== "details" && styles.hiddenSection}>
+            <Heading
+              size="sm"
+              weight="semibold"
+              style={styles.sectionTitle}
+            >
+              Account details
+            </Heading>
+            <View style={styles.card}>
             <View style={styles.row}>
               <View style={styles.rowIcon}>
                 <Ionicons
@@ -476,12 +648,70 @@ export default function ProfileScreen() {
               />
             </TouchableOpacity>
           </View>
+          </View>
+
+          {/* Preferences */}
+          <View
+            style={activeSection !== "preferences" && styles.hiddenSection}
+          >
+            <Heading
+              size="sm"
+              weight="semibold"
+              style={styles.sectionTitle}
+            >
+              Preferences
+            </Heading>
+            <View style={styles.card}>
+            <TouchableOpacity
+              style={[styles.row, styles.rowLast]}
+              onPress={openDashboardPicker}
+              activeOpacity={0.7}
+            >
+              <View style={styles.rowIcon}>
+                <Ionicons
+                  name="wallet-outline"
+                  size={19}
+                  color={Colors.primary}
+                />
+              </View>
+              <View style={styles.rowContent}>
+                <Body size="md" weight="semibold">
+                  Dashboard account
+                </Body>
+                <Label color={Colors.text.secondary}>
+                  Account shown in your home balance banner
+                </Label>
+              </View>
+              <Body
+                size="sm"
+                weight="semibold"
+                color={Colors.primary}
+                numberOfLines={1}
+                style={styles.rowValue}
+              >
+                {selectedDashboardAccount
+                  ? formatAccountName(selectedDashboardAccount.name)
+                  : "Default account"}
+              </Body>
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={Colors.text.light}
+              />
+            </TouchableOpacity>
+          </View>
+          </View>
 
           {/* Security */}
-          <Heading size="sm" weight="semibold" style={styles.sectionTitle}>
-            Security
-          </Heading>
-          <View style={styles.card}>
+          <View style={activeSection !== "security" && styles.hiddenSection}>
+            <Heading
+              size="sm"
+              weight="semibold"
+              style={styles.sectionTitle}
+            >
+              Security
+            </Heading>
+            <View style={styles.card}>
             <TouchableOpacity
               style={[styles.row, styles.rowLast]}
               onPress={openChangePasskey}
@@ -509,6 +739,44 @@ export default function ProfileScreen() {
               />
             </TouchableOpacity>
           </View>
+          </View>
+
+          {/* Deactivate account */}
+          <View style={activeSection !== "deactivate" && styles.hiddenSection}>
+            <Heading
+              size="sm"
+              weight="semibold"
+              style={styles.sectionTitle}
+            >
+              Deactivate account
+            </Heading>
+            <View style={styles.dangerCard}>
+              <Body size="sm" color={Colors.text.secondary}>
+                Marking your account inactive signs you out and prevents future
+                sign-ins with these details.
+              </Body>
+              <TouchableOpacity
+                style={styles.dangerButton}
+                onPress={() => {
+                  setDeleteError("");
+                  setDeleteVisible(true);
+                }}
+              >
+                <Ionicons
+                  name="trash-outline"
+                  size={20}
+                  color={Colors.status.danger}
+                />
+                <Body
+                  size="md"
+                  weight="semibold"
+                  color={Colors.status.danger}
+                >
+                  Deactivate account
+                </Body>
+              </TouchableOpacity>
+            </View>
+          </View>
 
           <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
             <Ionicons
@@ -521,28 +789,105 @@ export default function ProfileScreen() {
             </Body>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.dangerButton}
-            onPress={() => {
-              setDeleteError("");
-              setDeleteVisible(true);
-            }}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={20}
-              color={Colors.status.danger}
-            />
-            <Body size="md" weight="semibold" color={Colors.status.danger}>
-              Deactivate account
-            </Body>
-          </TouchableOpacity>
-
           <View style={{ height: Spacing["2xl"] }} />
         </ScrollView>
       )}
 
       {successMessage ? <SuccessToast message={successMessage} /> : null}
+
+      {/* Profile sections drawer */}
+      <Modal
+        visible={drawerVisible}
+        transparent
+        animationType="none"
+        onRequestClose={closeDrawer}
+      >
+        <View style={styles.drawerRoot}>
+          <Animated.View
+            style={[
+              styles.drawerBackdrop,
+              { opacity: drawerBackdropOpacity },
+            ]}
+          >
+            <Pressable
+              style={styles.drawerBackdropPress}
+              onPress={closeDrawer}
+            />
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              styles.drawerPanel,
+              {
+                width: drawerWidth,
+                transform: [{ translateX: drawerTranslateX }],
+              },
+            ]}
+          >
+            <SafeAreaView style={styles.drawerSafe} edges={["top", "bottom"]}>
+              <View style={styles.drawerHeader}>
+                <Heading size="md" weight="semibold">
+                  Profile
+                </Heading>
+                <TouchableOpacity
+                  onPress={closeDrawer}
+                  accessibilityLabel="Close profile sections"
+                >
+                  <Ionicons
+                    name="close"
+                    size={22}
+                    color={Colors.text.secondary}
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView contentContainerStyle={styles.drawerList}>
+                {PROFILE_SECTIONS.map((section) => {
+                  const isActive = activeSection === section.key;
+                  const labelColor = section.danger
+                    ? Colors.status.danger
+                    : isActive
+                      ? Colors.primary
+                      : Colors.text.primary;
+                  const iconColor = section.danger
+                    ? Colors.status.danger
+                    : isActive
+                      ? Colors.primary
+                      : Colors.text.secondary;
+
+                  return (
+                    <TouchableOpacity
+                      key={section.key}
+                      style={[
+                        styles.drawerItem,
+                        isActive &&
+                          (section.danger
+                            ? styles.drawerItemDangerActive
+                            : styles.drawerItemActive),
+                      ]}
+                      onPress={() => handleSelectSection(section.key)}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons
+                        name={section.icon}
+                        size={20}
+                        color={iconColor}
+                      />
+                      <Body
+                        size="md"
+                        weight={isActive ? "semibold" : "regular"}
+                        color={labelColor}
+                      >
+                        {section.label}
+                      </Body>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </SafeAreaView>
+          </Animated.View>
+        </View>
+      </Modal>
 
       {/* Edit details modal */}
       <BottomSheet
@@ -637,6 +982,115 @@ export default function ProfileScreen() {
             </View>
       </BottomSheet>
 
+      {/* Dashboard account modal */}
+      <BottomSheet
+        visible={dashboardPickerVisible}
+        onClose={() => {
+          if (!dashboardSavingId) setDashboardPickerVisible(false);
+        }}
+        animationType="slide"
+        overlayStyle={styles.modalOverlay}
+        sheetStyle={styles.sheetCard}
+      >
+        <View style={styles.modalHeaderRow}>
+          <Heading size="md" weight="semibold">
+            Dashboard account
+          </Heading>
+          <TouchableOpacity
+            onPress={() => setDashboardPickerVisible(false)}
+            disabled={!!dashboardSavingId}
+          >
+            <Ionicons name="close" size={22} color={Colors.text.primary} />
+          </TouchableOpacity>
+        </View>
+
+        <Label color={Colors.text.secondary}>
+          Pick the account whose balance, income and expenses appear on your home
+          screen.
+        </Label>
+
+        {accountsLoading ? (
+          <View style={styles.accountPickerLoading}>
+            <ActivityIndicator size="small" color={Colors.primary} />
+            <Label color={Colors.text.secondary}>Loading accounts...</Label>
+          </View>
+        ) : accounts.length === 0 ? (
+          <View style={styles.accountPickerEmpty}>
+            <Label color={Colors.text.secondary}>No accounts found yet.</Label>
+            <TouchableOpacity
+              onPress={() => {
+                setDashboardPickerVisible(false);
+                router.push("/accounts");
+              }}
+            >
+              <Label color={Colors.primary} weight="semibold">
+                Manage accounts
+              </Label>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.accountPickerList}>
+            {accounts.map((account) => {
+              const isSelected = account.id === selectedDashboardAccountId;
+              const isSaving = dashboardSavingId === account.id;
+
+              return (
+                <TouchableOpacity
+                  key={account.id}
+                  style={[
+                    styles.accountOption,
+                    isSelected && styles.accountOptionActive,
+                  ]}
+                  onPress={() => handleSelectDashboardAccount(account.id)}
+                  activeOpacity={0.7}
+                  disabled={!!dashboardSavingId}
+                >
+                  <View style={styles.accountOptionIcon}>
+                    <Ionicons
+                      name={
+                        account.is_default ? "star-outline" : "wallet-outline"
+                      }
+                      size={18}
+                      color={Colors.primary}
+                    />
+                  </View>
+                  <View style={styles.accountOptionInfo}>
+                    <View style={styles.accountOptionNameRow}>
+                      <Body size="md" weight="semibold">
+                        {formatAccountName(account.name)}
+                      </Body>
+                      {account.is_default && (
+                        <View style={styles.accountBadge}>
+                          <Label weight="semibold" color={Colors.primary}>
+                            Default
+                          </Label>
+                        </View>
+                      )}
+                    </View>
+                    <Label color={Colors.text.secondary}>
+                      {isSelected
+                        ? "Showing on your home screen"
+                        : "Tap to show on your home screen"}
+                    </Label>
+                  </View>
+                  {isSaving ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : isSelected ? (
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={22}
+                      color={Colors.primary}
+                    />
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {renderError(dashboardError)}
+      </BottomSheet>
+
       {/* Change passkey modal */}
       <BottomSheet
         visible={passkeyVisible}
@@ -721,6 +1175,26 @@ export default function ProfileScreen() {
             />
 
             {renderError(passkeyError)}
+
+            <TouchableOpacity
+              style={styles.forgotPasskeyLink}
+              onPress={() => {
+                setCurrentPasskey("");
+                setNewPasskey("");
+                setConfirmPasskey("");
+                setPasskeyError("");
+                setPasskeyVisible(false);
+                router.push({
+                  pathname: "/forgot-passkey",
+                  params: { email, from: "profile" },
+                });
+              }}
+              disabled={passkeySaving}
+            >
+              <Body size="sm" color={Colors.accent} weight="semibold">
+                Forgot current passkey?
+              </Body>
+            </TouchableOpacity>
 
             <View style={styles.modalActions}>
               <TouchableOpacity

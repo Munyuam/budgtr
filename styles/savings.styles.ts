@@ -11,6 +11,12 @@ export const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.sm,
   },
+  loadingContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing["3xl"],
+  },
   overviewCard: {
     marginHorizontal: Spacing.lg,
     paddingVertical: Spacing.xl,

@@ -6,6 +6,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchAccounts, formatAccountName, pickDefaultAccount } from "@/lib/accounts";
+import { Account } from "@/data/types";
 import {
   ActivityIndicator,
   ImageBackground,
@@ -71,6 +73,7 @@ export default function DashboardScreen() {
   const [totalIncome, setTotalIncome] = useState(0);
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
+  const [dashboardAccount, setDashboardAccount] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
 
 
@@ -78,6 +81,11 @@ export default function DashboardScreen() {
   const handleViewProfile = () => {
     setMenuVisible(false);
     router.push("/profile");
+  };
+
+  const handleViewAccounts = () => {
+    setMenuVisible(false);
+    router.push("/accounts");
   };
 
   const handleSignOut = async () => {
@@ -96,10 +104,27 @@ export default function DashboardScreen() {
 
     setLoading(true);
 
+    const accounts = await fetchAccounts(user.id);
+
+    const { data: preference } = await supabase
+      .from("bgtr_users")
+      .select("dashboard_account_id")
+      .eq("id", user.id)
+      .single();
+
+    const preferredAccount = preference?.dashboard_account_id
+      ? accounts.find(
+          (account) => account.id === preference.dashboard_account_id,
+        ) ?? null
+      : null;
+
+    const selectedAccount = preferredAccount ?? pickDefaultAccount(accounts);
+    setDashboardAccount(selectedAccount);
+
     const { data, error } = await supabase
       .from("bgtr_transactions")
       .select(
-        "type, amount, id, transaction_date, created_at, description, bgtr_categories(name)",
+        "type, amount, id, transaction_date, created_at, description, account_id, bgtr_categories(name)",
       )
       .eq("user_id", user?.id)
       .order("transaction_date", { ascending: false })
@@ -124,8 +149,12 @@ export default function DashboardScreen() {
       );
     });
 
-    const income = sortedData.filter((t) => t.type === "income");
-    const expenses = sortedData.filter((t) => t.type === "expense");
+    const scopedData = selectedAccount
+      ? sortedData.filter((t) => t.account_id === selectedAccount.id)
+      : sortedData;
+
+    const income = scopedData.filter((t) => t.type === "income");
+    const expenses = scopedData.filter((t) => t.type === "expense");
 
     const totalIncome = income.reduce((sum, t) => sum + t.amount, 0);
     const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
@@ -190,6 +219,23 @@ export default function DashboardScreen() {
         <View style={[styles.balanceCard, Shadows.md]}>
           <View style={styles.balanceCardTop}>
             <Label color={Colors.text.secondary}>Total Balance</Label>
+            {dashboardAccount ? (
+              <View style={styles.balanceAccountChip}>
+                <Ionicons
+                  name="wallet-outline"
+                  size={12}
+                  color={Colors.text.inverse}
+                />
+                <Label
+                  color={Colors.text.inverse}
+                  weight="semibold"
+                  style={styles.balanceAccountName}
+                  numberOfLines={1}
+                >
+                  {formatAccountName(dashboardAccount.name)}
+                </Label>
+              </View>
+            ) : null}
           </View>
           {loading ? (
             <View
@@ -303,7 +349,7 @@ export default function DashboardScreen() {
                     Spending Analysis
                   </Body>
                   <Label color={Colors.text.inverse}>
-                    See where your money goes this month
+                    See where your money goes in real time
                   </Label>
                 </View>
                 <Ionicons
@@ -382,6 +428,22 @@ export default function DashboardScreen() {
           onPress={() => setMenuVisible(false)}
         >
           <View style={styles.menuContainer}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={handleViewAccounts}
+            >
+              <Ionicons
+                name="wallet-outline"
+                size={20}
+                color={Colors.text.primary}
+              />
+              <Body size="md" color={Colors.text.primary}>
+                Accounts
+              </Body>
+            </TouchableOpacity>
+
+            <View style={styles.menuDivider} />
+
             <TouchableOpacity
               style={styles.menuItem}
               onPress={handleViewProfile}

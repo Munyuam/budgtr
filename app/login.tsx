@@ -3,11 +3,18 @@ import { Colors } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 // ============================================
 import { supabase } from "@/lib/supabase";
+import {
+  MAX_LOGIN_ATTEMPTS,
+  clearLoginLock,
+  formatLockoutTime,
+  readLoginLock,
+  recordLoginFailure,
+} from "@/lib/loginSecurity";
 import { hashPin } from "@/security/hash";
 // ===========================================
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 
 import {
   Image,
@@ -21,16 +28,96 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { pinLoginStyles as styles } from "@/styles/login.styles";
 
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
 export default function PINLoginScreen() {
   const { signIn } = useAuth();
-  const [username, setUsername] = useState("");
+  const params = useLocalSearchParams<{ email?: string; reset?: string }>();
+  const resetSuccess = params.reset === "1";
+  const [email, setEmail] = useState(
+    typeof params.email === "string" ? params.email : "",
+  );
   const [passkey, setPasskey] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
+  const [lockRemainingMs, setLockRemainingMs] = useState(0);
+
+  useEffect(() => {
+    if (typeof params.email === "string" && params.email) {
+      setEmail(params.email);
+    }
+  }, [params.email]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadLockState = async () => {
+      const lockState = await readLoginLock();
+      if (cancelled) return;
+
+      setFailedAttempts(lockState.failedAttempts);
+      setLockoutUntil(lockState.lockoutUntil);
+      setLockRemainingMs(lockState.remainingMs);
+    };
+
+    void loadLockState();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!lockoutUntil) return;
+
+    const tick = () => {
+      const remaining = Math.max(0, lockoutUntil - Date.now());
+      setLockRemainingMs(remaining);
+
+      if (remaining === 0) {
+        setLockoutUntil(null);
+        setFailedAttempts(0);
+        setError("");
+        void clearLoginLock();
+      }
+    };
+
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [lockoutUntil]);
+
+  const isLockedOut = lockoutUntil !== null && lockRemainingMs > 0;
+  const displayError = isLockedOut
+    ? `Too many attempts. Try again in ${formatLockoutTime(lockRemainingMs)}.`
+    : error;
+
+  const handleFailedAttempt = async (message: string) => {
+    setPasskey("");
+
+    const lockState = await recordLoginFailure(failedAttempts);
+    setFailedAttempts(lockState.failedAttempts);
+    setLockoutUntil(lockState.lockoutUntil);
+    setLockRemainingMs(lockState.remainingMs);
+
+    if (!lockState.lockoutUntil) {
+      const remainingAttempts =
+        MAX_LOGIN_ATTEMPTS - lockState.failedAttempts;
+      setError(
+        `${message} ${remainingAttempts} attempt${
+          remainingAttempts === 1 ? "" : "s"
+        } left.`,
+      );
+    }
+  };
 
   const handleLogin = async () => {
-    if (!username.trim() || !passkey.trim()) {
-      setError("Please enter your username and passkey.");
+    if (isLockedOut) return;
+
+    if (!email.trim() || !passkey.trim()) {
+      setError("Please enter your email and passkey.");
       return;
     }
 
@@ -41,14 +128,20 @@ export default function PINLoginScreen() {
       const { data, error: lookupError } = await supabase
         .from("bgtr_users")
         .select("*")
-        .ilike("username", username.trim());
+        .ilike("email", escapeLike(email.trim().toLowerCase()));
 
-      if (lookupError || !data || data.length === 0) {
-        setError("Invalid username or passkey.");
+      if (lookupError) {
+        console.error("Error looking up user:", lookupError);
+        setError("Something went wrong. Please try again.");
         return;
       }
 
-      // Usernames are not guaranteed unique, and older rows may store a
+      if (!data || data.length === 0) {
+        await handleFailedAttempt("Invalid email or passkey.");
+        return;
+      }
+
+      // Emails may not be unique on older rows, and older rows may store a
       // plaintext passkey (no salt). Try each matching row until one verifies.
       let matchedUser: any = null;
       let foundDeactivated = false;
@@ -71,13 +164,18 @@ export default function PINLoginScreen() {
       }
 
       if (!matchedUser) {
-        setError(
+        await handleFailedAttempt(
           foundDeactivated
             ? "This account has been deactivated."
-            : "Invalid username or passkey.",
+            : "Invalid email or passkey.",
         );
         return;
       }
+
+      await clearLoginLock();
+      setFailedAttempts(0);
+      setLockoutUntil(null);
+      setLockRemainingMs(0);
 
       await signIn({
         id: matchedUser.id,
@@ -115,7 +213,20 @@ export default function PINLoginScreen() {
             </View>
           </View>
 
-          {error ? (
+          {resetSuccess ? (
+            <View style={styles.successContainer}>
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={14}
+                color={Colors.status.success}
+              />
+              <Body size="sm" color={Colors.status.success}>
+                Passkey reset. Sign in with your email and new passkey.
+              </Body>
+            </View>
+          ) : null}
+
+          {displayError ? (
             <View style={styles.errorContainer}>
               <Ionicons
                 name="alert-circle-outline"
@@ -123,7 +234,7 @@ export default function PINLoginScreen() {
                 color={Colors.status.danger}
               />
               <Body size="sm" color={Colors.status.danger}>
-                {error}
+                {displayError}
               </Body>
             </View>
           ) : null}
@@ -134,16 +245,21 @@ export default function PINLoginScreen() {
               color={Colors.text.primary}
               style={styles.fieldLabel}
             >
-              Username
+              Email
             </Label>
             <TextInput
               style={styles.input}
-              value={username}
-              onChangeText={setUsername}
-              placeholder="Enter your username"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
               placeholderTextColor={Colors.text.light}
               autoCapitalize="none"
+              autoComplete="email"
+              textContentType="emailAddress"
+              keyboardType="email-address"
+              inputMode="email"
               autoCorrect={false}
+              editable={!isLockedOut}
             />
 
             <Label
@@ -165,17 +281,30 @@ export default function PINLoginScreen() {
               maxLength={4}
               keyboardType="number-pad"
               autoCorrect={false}
+              editable={!isLockedOut}
             />
+
+            <TouchableOpacity
+              style={styles.forgotLink}
+              onPress={() => router.push("/forgot-passkey")}
+            >
+              <Body size="sm" color={Colors.accent} weight="semibold">
+                Forgot passkey?
+              </Body>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.footer}>
             <TouchableOpacity
-              style={styles.loginButton}
+              style={[
+                styles.loginButton,
+                (loading || isLockedOut) && { opacity: 0.5 },
+              ]}
               onPress={handleLogin}
-              disabled={loading}
+              disabled={loading || isLockedOut}
             >
               <Body size="md" weight="semibold" color={Colors.text.inverse}>
-                {loading ? "Signing in..." : "Sign in"}
+                {loading ? "Signing in..." : isLockedOut ? "Locked" : "Sign in"}
               </Body>
             </TouchableOpacity>
 

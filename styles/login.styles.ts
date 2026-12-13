@@ -58,6 +58,17 @@ export const pinLoginStyles = StyleSheet.create({
     marginBottom: Spacing.md,
     marginHorizontal: Spacing["2xl"],
   },
+  successContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+    marginHorizontal: Spacing["2xl"],
+  },
+  forgotLink: {
+    alignSelf: "flex-end",
+  },
   footer: {
     paddingHorizontal: Spacing["2xl"],
     paddingVertical: Spacing.xl,

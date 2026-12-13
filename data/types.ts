@@ -6,8 +6,23 @@ export type Transaction = {
   type: "income" | "expense";
   date: string;
   transaction_date: string;
+  account_id?: string;
   icon?: string;
   color?: string;
+};
+
+export type Account = {
+  id: string;
+  user_id: number;
+  name: string;
+  is_default: boolean;
+  is_archived: boolean;
+  created_at: string;
+};
+
+export type AccountBalance = Account & {
+  balance: number;
+  transaction_count: number;
 };
 
 export type Budget = {

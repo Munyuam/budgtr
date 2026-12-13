@@ -3,6 +3,7 @@ import { Colors } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 // ============================================
 import { supabase } from "@/lib/supabase";
+import { clearLoginLock } from "@/lib/loginSecurity";
 import { generateSalt, hashPin } from "@/security/hash";
 // ============================================
 import { Ionicons } from "@expo/vector-icons";
@@ -72,6 +73,8 @@ export default function PINSetupScreen() {
       setLoading(false);
       return;
     }
+
+    await clearLoginLock();
 
     await signIn({
       id: data.id,

@@ -17,6 +17,7 @@ declare
 begin
   foreach t in array array[
     'bgtr_users',
+    'bgtr_accounts',
     'bgtr_categories',
     'bgtr_transactions',
     'bgtr_budgets',

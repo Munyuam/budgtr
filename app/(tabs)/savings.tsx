@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback } from "react";
 import {
+  ActivityIndicator,
   Platform,
   ScrollView,
   TextInput,
@@ -131,6 +132,7 @@ const SavingsGoalCard = ({ goal, onPress }: SavingsGoalCardProps) => {
 export default function SavingsScreen() {
   const [savingsGoals, setSavingsGoals] = useState<SavingsGoal[]>([]);
   const [investments, setInvestments] = useState<Investment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
 
   const [addGoalVisible, setAddGoalVisible] = useState(false);
@@ -205,9 +207,28 @@ export default function SavingsScreen() {
   }, [user]);
 
   useEffect(() => {
-    fetchSavingsGoals();
-    fetchInvestments();
-  }, [fetchSavingsGoals, fetchInvestments]);
+    let cancelled = false;
+
+    const loadSavingsData = async () => {
+      if (!user) {
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      await Promise.all([fetchSavingsGoals(), fetchInvestments()]);
+
+      if (!cancelled) {
+        setIsLoading(false);
+      }
+    };
+
+    loadSavingsData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, fetchSavingsGoals, fetchInvestments]);
 
 
   const resetGoalForm = () => {
@@ -378,8 +399,17 @@ export default function SavingsScreen() {
           </Heading>
         </View>
 
-        {/* Overview */}
-        <View style={[styles.overviewCard, Shadows.md]}>
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+            <Label color={Colors.text.secondary}>
+              Loading savings & investments...
+            </Label>
+          </View>
+        ) : (
+          <>
+            {/* Overview */}
+            <View style={[styles.overviewCard, Shadows.md]}>
           <View style={styles.overviewRow}>
             <View style={styles.overviewItem}>
               <View style={styles.overviewIcon}>
@@ -524,6 +554,8 @@ export default function SavingsScreen() {
             )}
           </View>
         </View>
+          </>
+        )}
 
         <View style={{ height: Spacing["3xl"] }} />
       </ScrollView>

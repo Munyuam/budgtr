@@ -68,6 +68,9 @@ export const editTransactionModalStyles = StyleSheet.create({
     color: Colors.text.primary,
     fontFamily: "Inter_600SemiBold",
   },
+  passkeyInputDisabled: {
+    opacity: 0.5,
+  },
   errorRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -120,5 +123,34 @@ export const editTransactionModalStyles = StyleSheet.create({
   },
   primaryButton: {
     backgroundColor: Colors.primary,
+  },
+  accountDropdownTrigger: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  accountDropdownPanel: {
+    marginTop: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.background,
+    overflow: "hidden",
+  },
+  accountDropdownList: {
+    maxHeight: 160,
+  },
+  accountDropdownItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  accountDropdownItemActive: {
+    backgroundColor: Colors.primary + "12",
+  },
+  accountDropdownEmpty: {
+    padding: Spacing.md,
   },
 });

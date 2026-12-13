@@ -12,7 +12,7 @@ import React, {
 import { AppState } from "react-native";
 
 export interface AuthUser {
-  id: string;
+  id: number;
   username: string;
   email: string;
 }
@@ -141,6 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const currentRoute = segments[0];
     const authRoutes = ["onboarding", "login", "login-setup"];
+    const publicRoutes = [...authRoutes, "forgot-passkey"];
     const isOnAuthRoute = currentRoute
       ? authRoutes.includes(currentRoute)
       : false;
@@ -153,9 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (
       !user &&
       currentRoute &&
-      currentRoute !== "onboarding" &&
-      currentRoute !== "login" &&
-      currentRoute !== "login-setup"
+      !publicRoutes.includes(currentRoute)
     ) {
       router.replace("/login");
     }

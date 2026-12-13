@@ -45,7 +45,9 @@ Only variables prefixed with `EXPO_PUBLIC_` are exposed to the client. The anon 
 
 Budgtr uses these tables under the `bgtr_` prefix:
 
-`bgtr_users`, `bgtr_categories`, `bgtr_transactions`, `bgtr_budgets`, `bgtr_savings_goals`, `bgtr_savings_contributions`, `bgtr_investments`.
+`bgtr_users`, `bgtr_accounts`, `bgtr_categories`, `bgtr_transactions`, `bgtr_budgets`, `bgtr_savings_goals`, `bgtr_savings_contributions`, `bgtr_investments`.
+
+Account balances are calculated (not stored) by the `bgtr_account_balances` view. Apply [`supabase/migrations/20261213000000_add_accounts.sql`](supabase/migrations/20261213000000_add_accounts.sql) to create accounts, link existing transactions, and backfill a "Main Account" per user. Then apply [`supabase/migrations/20261213001000_add_dashboard_account.sql`](supabase/migrations/20261213001000_add_dashboard_account.sql) to store each user's dashboard account preference.
 
 Row Level Security is enabled on all of them. The policies in [`security/rls-policies.sql`](security/rls-policies.sql) must be applied for the anon-key client to read and write data.
 

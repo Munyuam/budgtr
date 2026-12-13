@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase";
 import { hashPin } from "@/security/hash";
 
 export async function verifyPasskey(
-  userId: string,
+  userId: number,
   passkey: string,
 ): Promise<boolean> {
   const { data, error } = await supabase

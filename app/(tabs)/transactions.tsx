@@ -3,7 +3,7 @@ import { TransactionItem } from "@/components/TransactionItem";
 import { EditTransactionModal } from "@/components/EditTransactionModal";
 import { Colors, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useState, useCallback, useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
@@ -19,6 +19,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 import { supabase } from "@/lib/supabase";
+import { fetchAccounts, formatAccountName } from "@/lib/accounts";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { Transaction } from "@/data/types";
@@ -83,15 +84,45 @@ export default function TransactionsScreen() {
   const [totalExpenses, setTotalExpenses] = useState(0);
   const [fabMenuVisible, setFabMenuVisible] = useState(false);
   const [page, setPage] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
+  const [accountFilter, setAccountFilter] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ accountId?: string }>();
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const fetchTransactions = useCallback(async () => {
+  useEffect(() => {
+    const paramId = typeof params.accountId === "string" ? params.accountId : "";
+    setAccountFilter(paramId ? paramId : null);
+  }, [params.accountId]);
+
+  const loadAccounts = useCallback(async () => {
     if (!user) return;
-    
+
+    const data = await fetchAccounts(user.id, { includeArchived: true });
+    setAccounts(
+      data.map((account) => ({
+        id: account.id,
+        name: formatAccountName(account.name),
+      })),
+    );
+  }, [user]);
+
+  useEffect(() => {
+    loadAccounts();
+  }, [loadAccounts]);
+
+  const fetchTransactions = useCallback(async () => {
+    if (!user) {
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+
     // Month starts at 0 for Jan, monthIndex is 0 for Jan.
     const startDate = new Date(CURRENT_YEAR, monthIndex, 1).toISOString();
     const endDate = new Date(
@@ -103,7 +134,7 @@ export default function TransactionsScreen() {
       59,
     ).toISOString();
 
-    const { data, error } = await supabase
+    let query = supabase
       .from("bgtr_transactions")
       .select(`
         *,
@@ -111,12 +142,19 @@ export default function TransactionsScreen() {
       `)
       .eq("user_id", user.id)
       .gte("transaction_date", startDate)
-      .lte("transaction_date", endDate)
+      .lte("transaction_date", endDate);
+
+    if (accountFilter) {
+      query = query.eq("account_id", accountFilter);
+    }
+
+    const { data, error } = await query
       .order("transaction_date", { ascending: false })
       .order("created_at", { ascending: false });
 
     if (error) {
       console.error("Error fetching transactions:", error);
+      setIsLoading(false);
       return;
     }
 
@@ -150,6 +188,7 @@ export default function TransactionsScreen() {
         type: row.type,
         date: dateStr,
         transaction_date: row.transaction_date,
+        account_id: row.account_id,
         color:
           row.type === "income"
             ? Colors.status.success
@@ -160,7 +199,8 @@ export default function TransactionsScreen() {
     setTransactions(formatted);
     setTotalIncome(income);
     setTotalExpenses(expenses);
-  }, [user, monthIndex]);
+    setIsLoading(false);
+  }, [user, monthIndex, accountFilter]);
 
   useFocusEffect(
     useCallback(() => {
@@ -178,7 +218,7 @@ export default function TransactionsScreen() {
 
   useEffect(() => {
     setPage(0);
-  }, [monthIndex]);
+  }, [monthIndex, accountFilter]);
 
   useEffect(() => {
     setPage((currentPage) => Math.min(currentPage, totalPages - 1));
@@ -262,6 +302,17 @@ export default function TransactionsScreen() {
     }
   };
 
+  const filterAccountName = accounts.find(
+    (account) => account.id === accountFilter,
+  )?.name;
+
+  const clearAccountFilter = () => {
+    setAccountFilter(null);
+    if (params.accountId) {
+      router.setParams({ accountId: "" });
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       {/* Month selector */}
@@ -332,47 +383,79 @@ export default function TransactionsScreen() {
         </View>
       </View>
 
+      {accountFilter && (
+        <View style={styles.filterBar}>
+          <Ionicons
+            name="wallet-outline"
+            size={16}
+            color={Colors.primary}
+          />
+          <Body
+            size="sm"
+            weight="semibold"
+            color={Colors.text.primary}
+            style={{ flex: 1 }}
+          >
+            {filterAccountName || "Account"}
+          </Body>
+          <TouchableOpacity onPress={clearAccountFilter}>
+            <Ionicons
+              name="close-circle"
+              size={18}
+              color={Colors.text.secondary}
+            />
+          </TouchableOpacity>
+        </View>
+      )}
+
       {/* Transactions list */}
-      <ScrollView
-        style={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-      >
-        {groupedTransactions.map(([date, dayTransactions]) => (
-          <View key={date}>
-            <View style={styles.dateHeaderRow}>
-              <Label color={Colors.text.secondary} weight="semibold">
-                {formatDateLabel(date)}
-              </Label>
-              <Label color={Colors.text.light}>
-                {new Date(date).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                })}
+      {isLoading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+          <Label color={Colors.text.secondary}>Loading transactions...</Label>
+        </View>
+      ) : (
+        <ScrollView
+          style={styles.listContainer}
+          showsVerticalScrollIndicator={false}
+        >
+          {groupedTransactions.map(([date, dayTransactions]) => (
+            <View key={date}>
+              <View style={styles.dateHeaderRow}>
+                <Label color={Colors.text.secondary} weight="semibold">
+                  {formatDateLabel(date)}
+                </Label>
+                <Label color={Colors.text.light}>
+                  {new Date(date).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </Label>
+              </View>
+              <View style={styles.transactionGroup}>
+                {dayTransactions.map((transaction) => (
+                  <TransactionItem
+                    key={transaction.id}
+                    transaction={transaction}
+                    onPress={() => setEditingTransaction(transaction)}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
+          {groupedTransactions.length === 0 && (
+            <View style={{ padding: Spacing.xl, alignItems: "center" }}>
+              <Label color={Colors.text.secondary}>
+                No transactions for this month.
               </Label>
             </View>
-            <View style={styles.transactionGroup}>
-              {dayTransactions.map((transaction) => (
-                <TransactionItem
-                  key={transaction.id}
-                  transaction={transaction}
-                  onPress={() => setEditingTransaction(transaction)}
-                />
-              ))}
-            </View>
-          </View>
-        ))}
-        {groupedTransactions.length === 0 && (
-          <View style={{ padding: Spacing.xl, alignItems: "center" }}>
-            <Label color={Colors.text.secondary}>
-              No transactions for this month.
-            </Label>
-          </View>
-        )}
-        <View style={{ height: 80 }} />
-      </ScrollView>
+          )}
+          <View style={{ height: 80 }} />
+        </ScrollView>
+      )}
 
       {/* Pagination */}
-      {transactions.length > 0 && (
+      {!isLoading && transactions.length > 0 && (
         <View style={styles.paginationContainer}>
           <TouchableOpacity
             style={[
