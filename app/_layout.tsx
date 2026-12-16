@@ -1,3 +1,4 @@
+import UpdateBanner from "@/components/UpdateBanner";
 import { Colors } from "@/constants/theme";
 import { AuthProvider } from "@/context/AuthContext";
 import { ToastProvider } from "@/context/ToastContext";
@@ -82,6 +83,7 @@ export default function RootLayout() {
           />
         </Stack>
         <StatusBar style="dark" />
+        <UpdateBanner />
         {!isOnline && (
           <View style={StyleSheet.absoluteFill}>
             <OfflineScreen />

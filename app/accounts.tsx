@@ -16,12 +16,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { styles } from "@/styles/accounts.styles";
 
 export default function AccountsScreen() {
   const { user } = useAuth();
   const { showToast } = useToast();
+  const insets = useSafeAreaInsets();
 
   const [accounts, setAccounts] = useState<AccountBalance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -266,7 +267,10 @@ export default function AccountsScreen() {
         </ScrollView>
       )}
 
-      <TouchableOpacity style={styles.fab} onPress={openCreate}>
+      <TouchableOpacity
+        style={[styles.fab, { bottom: Spacing["4xl"] + insets.bottom }]}
+        onPress={openCreate}
+      >
         <Ionicons name="add" size={28} color={Colors.background} />
       </TouchableOpacity>
 
