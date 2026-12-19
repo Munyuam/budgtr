@@ -44,7 +44,7 @@ export const styles = StyleSheet.create({
   },
   balanceAccountName: {
     flexShrink: 1,
-    fontSize: 12,
+    fontSize: 10,
   },
   balanceBadge: {
     flexDirection: "row",
@@ -70,13 +70,22 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
   },
+
   incomeStat: {
-    flex: 1,
-  },
-  expenseStat: {
-    flex: 1,
-    alignItems: "flex-end",
-  },
+  flex: 1,
+  alignItems: "center",
+  paddingHorizontal: Spacing.md,
+},
+allocationStat: {
+  flex: 1,
+  alignItems: "center",
+  paddingHorizontal: Spacing.md,
+},
+expenseStat: {
+  flex: 1,
+  alignItems: "center",
+  paddingHorizontal: Spacing.md,
+},
   statIconRow: {
     flexDirection: "row",
     alignItems: "center",

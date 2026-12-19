@@ -53,74 +53,29 @@ interface BudgetCardProps {
 
 const BudgetCard = ({ budget, onToggleStatus }: BudgetCardProps) => {
   const isActive = budget.status !== "inactive";
-  const percentage = Math.min((budget.spent / budget.budgeted) * 100, 100);
-  const isWarning = percentage >= 80;
-  const isOver = percentage >= 100;
-  const barColor = isOver
-    ? Colors.status.danger
-    : isWarning
-      ? Colors.status.warning
-      : Colors.primary;
-  const iconName =
-    CATEGORY_ICONS[budget.categoryName] || "ellipsis-horizontal-outline";
-  const iconColor = CATEGORY_COLORS[budget.categoryName] || Colors.primary;
+  const remaining = (Number(budget.budgeted) || 0) - (Number(budget.spent) || 0);
 
   return (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
         <View style={styles.categoryLeft}>
-          <View
-            style={[
-              styles.categoryIconBg,
-              { backgroundColor: iconColor + "18" },
-            ]}
-          >
-            <Ionicons name={iconName} size={20} color={iconColor} />
-          </View>
-          <View>
-            <Body size="md" weight="semibold">
-              {budget.displayName || budget.categoryName}
+          <View style={{ flex: 1, gap: 2 }}>
+            <Body size="md" weight="semibold" numberOfLines={1}>
+              {budget.budgetName || "N/A"}
             </Body>
-            {budget.displayName && budget.displayName !== budget.categoryName ? (
-              <Label color={Colors.text.secondary}>{budget.categoryName}</Label>
-            ) : null}
-            <Label color={Colors.text.secondary}>
-              MWK {budget.spent.toLocaleString()} of MWK{" "}
-              {budget.budgeted.toLocaleString()}
+            <Label color={Colors.text.secondary} numberOfLines={1}>
+              Category: {budget.categoryName || "N/A"}
             </Label>
-            <Label color={Colors.text.light} style={{ marginTop: 2 }}>
-              Funded MWK {(budget.funded || 0).toLocaleString()} • Unfunded MWK {(budget.unfunded || 0).toLocaleString()}
+            <Label color={Colors.text.secondary} numberOfLines={1}>
+              Spent MWK {(Number(budget.spent) || 0).toLocaleString()} / MWK {(Number(budget.budgeted) || 0).toLocaleString()}
             </Label>
-            {(budget.accountName || budget.incomeTypeName || budget.linkedIncomeLabel) ? (
-              <Label color={Colors.text.light} style={{ marginTop: 2 }}>
-                {[budget.accountName ? `Acct: ${budget.accountName}` : null, budget.incomeTypeName ? `Income: ${budget.incomeTypeName}` : null, budget.linkedIncomeLabel ? `Linked: ${budget.linkedIncomeLabel}` : null].filter(Boolean).join(" • ")}
-              </Label>
-            ) : null}
+            <Label color={remaining >= 0 ? Colors.status.success : Colors.status.danger} numberOfLines={1}>
+              Remaining MWK {remaining.toLocaleString()}
+            </Label>
           </View>
         </View>
-        <View
-          style={[styles.percentageBadge, { backgroundColor: barColor + "15" }]}
-        >
-          <Body size="sm" weight="semibold" color={barColor}>
-            {percentage.toFixed(0)}%
-          </Body>
-        </View>
       </View>
 
-      {/* Progress bar */}
-      <View style={styles.progressTrack}>
-        <View
-          style={[
-            styles.progressFill,
-            {
-              width: `${percentage}%` as any,
-              backgroundColor: barColor,
-            },
-          ]}
-        />
-      </View>
-
-      {/* Status toggle */}
       <View style={styles.statusRow}>
         <Label color={isActive ? Colors.text.secondary : Colors.text.light}>
           {isActive ? "Active" : "Inactive"}
@@ -134,27 +89,6 @@ const BudgetCard = ({ budget, onToggleStatus }: BudgetCardProps) => {
           thumbColor={isActive ? Colors.primary : Colors.text.light}
         />
       </View>
-
-      {isWarning && !isOver && (
-        <View style={styles.warningRow}>
-          <Ionicons
-            name="warning-outline"
-            size={12}
-            color={Colors.status.warning}
-          />
-          <Label color={Colors.status.warning}> Running low on budget</Label>
-        </View>
-      )}
-      {isOver && (
-        <View style={styles.warningRow}>
-          <Ionicons
-            name="alert-circle-outline"
-            size={12}
-            color={Colors.status.danger}
-          />
-          <Label color={Colors.status.danger}> Budget exceeded</Label>
-        </View>
-      )}
     </View>
   );
 };
@@ -434,29 +368,20 @@ export default function BudgetScreen() {
     await fetchBudgets();
   };
 
-  // Resolve each budget's category name/icon/color from expenseCategories.
-  // Active budgets are sorted to the top, inactive ones below — within each
-  // group, sorted alphabetically by category name. An inactive budget is
-  // treated as fully spent.
+  // Active budgets first, then alphabetical. Inactive treated as fully spent.
   const sortedBudgets = [...budgets]
     .map((b) => {
       const cat = expenseCategories.find((c) => c.id === b.category_id);
       const isInactive = b.status === "inactive";
       const budgeted = Number(b.budgeted_amount) || 0;
-      const funded = fundedByBudget[b.id] || 0;
       return {
         ...b,
-        categoryName: cat?.name || "Other",
-        displayName: b.name?.trim() || cat?.name || "Other",
+        categoryName: cat?.name || "N/A",
+        budgetName: b.name?.trim() || "N/A",
         budgeted,
-        funded,
-        unfunded: Math.max(0, budgeted - funded),
         spent: isInactive
           ? budgeted
           : (spentByCategory[b.category_id] ?? b.spent ?? 0),
-        accountName: b.account_id ? accountsById[b.account_id] || null : null,
-        incomeTypeName: b.income_category_id ? incomeCategoryNameById[b.income_category_id] || null : null,
-        linkedIncomeLabel: linkedIncomeByBudget[b.id] || null,
       };
     })
     .sort((a, b) => {
@@ -465,7 +390,7 @@ export default function BudgetScreen() {
       if (aInactive !== bInactive) {
         return aInactive ? 1 : -1;
       }
-      return a.categoryName.localeCompare(b.categoryName);
+      return (a.budgetName || "").localeCompare(b.budgetName || "");
     });
 
   const totalBudgeted = sortedBudgets.reduce((sum, b) => sum + b.budgeted, 0);

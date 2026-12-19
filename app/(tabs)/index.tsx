@@ -72,6 +72,7 @@ export default function DashboardScreen() {
   const [totalBalance, setTotalBalance] = useState(0);
   const [totalIncome, setTotalIncome] = useState(0);
   const [totalExpenses, setTotalExpenses] = useState(0);
+  const [totalAllocations, setTotalAllocations] = useState(0);
   const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
   const [dashboardAccount, setDashboardAccount] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
@@ -171,6 +172,7 @@ export default function DashboardScreen() {
 
     setTotalIncome(totalIncome);
     setTotalExpenses(totalExpenses);
+    setTotalAllocations(allocatedTotal);
     setTotalBalance(totalIncome - allocatedTotal - totalExpenses);
 
     // update recent transactions (include allocation info for income remaining)
@@ -307,6 +309,25 @@ export default function DashboardScreen() {
               ) : (
                 <Body size="md" weight="semibold" color={Colors.status.success}>
                   +MWK {totalIncome.toLocaleString()}
+                </Body>
+              )}
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.allocationStat}>
+              <View style={styles.statIconRow}>
+                <View
+                  style={[
+                    styles.statDot,
+                    { backgroundColor: Colors.status.warning },
+                  ]}
+                />
+                <Label color={Colors.text.secondary}>Allocation</Label>
+              </View>
+              {loading ? (
+                <ActivityIndicator size="small" color={Colors.status.warning} />
+              ) : (
+                <Body size="md" weight="semibold" color={Colors.status.warning}>
+                    -MWK {totalAllocations.toLocaleString()}
                 </Body>
               )}
             </View>
