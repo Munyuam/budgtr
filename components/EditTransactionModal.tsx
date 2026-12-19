@@ -10,6 +10,7 @@ import {
   pickDefaultAccount,
 } from "@/lib/accounts";
 import { resolveCategoryId } from "@/lib/categories";
+import { autoFundBudgetsForIncome, deleteBudgetAllocationsForIncome } from "@/lib/allocations";
 import { supabase } from "@/lib/supabase";
 import { verifyPasskey } from "@/lib/verifyPasskey";
 import { Ionicons } from "@expo/vector-icons";
@@ -70,6 +71,9 @@ export function EditTransactionModal({
   );
   const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savingsAllocated, setSavingsAllocated] = useState(0);
+  const [investmentAllocated, setInvestmentAllocated] = useState(0);
+  const [budgetAllocated, setBudgetAllocated] = useState(0);
 
   useEffect(() => {
     if (!visible || !transaction) return;
@@ -94,6 +98,9 @@ export function EditTransactionModal({
     setSelectedAccountId(transaction.account_id ?? null);
     setAccountDropdownOpen(false);
     setSaving(false);
+    setSavingsAllocated(Number((transaction as any).savings_allocated) || 0);
+    setInvestmentAllocated(Number((transaction as any).investment_allocated) || 0);
+    setBudgetAllocated(Number((transaction as any).budget_allocated) || 0);
   }, [visible, transaction]);
 
   useEffect(() => {
@@ -220,7 +227,7 @@ export function EditTransactionModal({
           setFailedAttempts(nextAttempts);
           setLockoutUntil(nextLockoutUntil);
           setLockRemainingMs(PASSKEY_LOCKOUT_MS);
-          setVerifyError("Too many incorrect attempts. Try again in 25 minutes.");
+          setVerifyError("Too many tries. Try in 25m.");
           await AsyncStorage.setItem(
             PASSKEY_LOCK_KEY(user.id),
             JSON.stringify({
@@ -231,9 +238,7 @@ export function EditTransactionModal({
         } else {
           const remaining = MAX_PASSKEY_ATTEMPTS - nextAttempts;
           setFailedAttempts(nextAttempts);
-          setVerifyError(
-            `Incorrect passkey. ${remaining} attempt${remaining === 1 ? "" : "s"} left.`,
-          );
+          setVerifyError(`Wrong passkey. ${remaining} left.`);
           await AsyncStorage.setItem(
             PASSKEY_LOCK_KEY(user.id),
             JSON.stringify({
@@ -254,7 +259,7 @@ export function EditTransactionModal({
       await AsyncStorage.removeItem(PASSKEY_LOCK_KEY(user.id));
     } catch (error) {
       console.error("Error verifying passkey:", error);
-      setVerifyError("Could not verify your passkey. Please try again.");
+      setVerifyError("Could not verify. Try again.");
     } finally {
       setVerifying(false);
     }
@@ -280,13 +285,28 @@ export function EditTransactionModal({
       return;
     }
 
+    const allocatedTotal = (Number(savingsAllocated) || 0) + (Number(investmentAllocated) || 0) + (Number(budgetAllocated) || 0);
+    if (transaction.type === "income" && parsedAmount < allocatedTotal) {
+      showToast("warning", "Amount below allocations");
+      return;
+    }
+
     setSaving(true);
 
+    const { data: currentIncome } = transaction.type === "income"
+      ? await supabase
+          .from("bgtr_transactions")
+          .select("category_id")
+          .eq("id", transaction.id)
+          .single()
+      : { data: null };
+
+    const previousCategoryId = currentIncome?.category_id ?? null;
     const categoryId = await resolveCategoryId(category, transaction.type);
 
     if (!categoryId) {
       setSaving(false);
-      showToast("error", "Failed to save category");
+      showToast("error", "Category not saved");
       return;
     }
 
@@ -306,12 +326,24 @@ export function EditTransactionModal({
     if (error) {
       console.error("Error updating transaction:", error);
       setSaving(false);
-      showToast("error", "Failed to update transaction");
+      showToast("error", "Update failed");
       return;
     }
 
+    if (transaction.type === "income" && categoryId) {
+      if (previousCategoryId !== categoryId) {
+        await deleteBudgetAllocationsForIncome(transaction.id);
+      }
+      await autoFundBudgetsForIncome({
+        userId: user.id,
+        incomeId: transaction.id,
+        incomeCategoryId: categoryId,
+        incomeAmount: parsedAmount,
+      });
+    }
+
     setSaving(false);
-    showToast("success", "Transaction updated successfully");
+    showToast("success", "Transaction updated");
     onSaved();
     onClose();
   };
@@ -355,14 +387,14 @@ export function EditTransactionModal({
               {!unlocked ? (
                 <>
                   <Heading size="md" weight="semibold" style={styles.title}>
-                    Enter passkey
+                    Passkey
                   </Heading>
                   <Body
                     size="sm"
                     color={Colors.text.secondary}
                     style={styles.message}
                   >
-                    4-digit passkey required to edit this transaction.
+                    Enter your 4-digit passkey.
                   </Body>
 
                   <TextInput
@@ -451,9 +483,9 @@ export function EditTransactionModal({
               ) : (
                 <>
                   <View style={styles.headerRow}>
-                    <View>
-                      <Heading size="md" weight="semibold">
-                        Edit transaction
+                    <View style={styles.headerText}>
+                      <Heading size="md" weight="semibold" numberOfLines={1}>
+                        Edit
                       </Heading>
                       <View
                         style={[
@@ -511,6 +543,8 @@ export function EditTransactionModal({
                       <View style={styles.accountDropdownTrigger}>
                         <Body
                           size="md"
+                          style={styles.accountName}
+                          numberOfLines={1}
                           color={
                             selectedAccount
                               ? Colors.text.primary
@@ -557,6 +591,8 @@ export function EditTransactionModal({
                               >
                                 <Body
                                   size="sm"
+                                  style={styles.accountName}
+                                  numberOfLines={1}
                                   weight={isSelected ? "semibold" : "regular"}
                                   color={
                                     isSelected
@@ -621,7 +657,7 @@ export function EditTransactionModal({
                       style={[styles.input, styles.noteInput]}
                       value={note}
                       onChangeText={setNote}
-                      placeholder="Optional note"
+                      placeholder="Optional"
                       placeholderTextColor={Colors.text.light}
                       multiline
                       numberOfLines={3}
@@ -662,7 +698,7 @@ export function EditTransactionModal({
                           weight="semibold"
                           color={Colors.text.inverse}
                         >
-                          Save changes
+                          Save
                         </Body>
                       )}
                     </TouchableOpacity>

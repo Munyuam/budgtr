@@ -14,8 +14,8 @@ export const AnalysisStyles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing["4xl"],
-    gap: Spacing.lg,
+    paddingBottom: Spacing["3xl"],
+    gap: Spacing.md,
   },
   headerRow: {
     flexDirection: "row",
@@ -39,7 +39,7 @@ export const AnalysisStyles = StyleSheet.create({
     backgroundColor: Colors.status.success,
   },
   card: {
-    padding: Spacing.lg,
+    padding: Spacing.md,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     borderColor: Colors.divider,
@@ -48,12 +48,39 @@ export const AnalysisStyles = StyleSheet.create({
   },
   donutWrap: {
     alignItems: "center",
-    gap: Spacing.lg,
-    marginTop: Spacing.lg,
+    gap: Spacing.md,
+    marginTop: Spacing.md,
   },
   legend: {
     width: "100%",
+    gap: Spacing.xs,
+  },
+  flowStats: {
+    marginTop: Spacing.md,
+    gap: Spacing.xs,
+  },
+  flowStatRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.md,
+  },
+  pagerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  pagerBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+  },
+  pagerBtnDisabled: {
+    opacity: 0.4,
   },
   legendRow: {
     flexDirection: "row",
@@ -68,32 +95,163 @@ export const AnalysisStyles = StyleSheet.create({
   legendLabel: {
     flex: 1,
   },
-  breakdownRow: {
-    gap: Spacing.sm,
-    marginTop: Spacing.md,
+  accountRow: {
+    marginTop: Spacing.xs,
   },
-  breakdownHeader: {
+  accountRowContent: {
+    gap: Spacing.sm,
+    paddingHorizontal: 1,
+  },
+  accountChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  accountChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  accountChipText: {
+    maxWidth: 140,
+  },
+  sectionHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: Spacing.md,
   },
-  breakdownLabel: {
-    flex: 1,
-  },
-  progressTrack: {
-    height: 10,
-    borderRadius: 5,
-    overflow: "hidden",
-    backgroundColor: Colors.divider,
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 5,
-  },
-  miniEmpty: {
-    paddingVertical: Spacing.lg,
+  allocationRow: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  expenseRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  expenseIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Colors.status.danger + "15",
+  },
+  expenseContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  expenseRight: {
+    alignItems: "flex-end",
+    minWidth: 0,
+  },
+  allocationIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  allocationContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  allocationRight: {
+    alignItems: "flex-end",
+    maxWidth: "38%",
+    minWidth: 0,
+    gap: 2,
+  },
+  investmentRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  investmentIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  investmentContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  investmentRight: {
+    alignItems: "flex-end",
+    maxWidth: "38%",
+    minWidth: 0,
+    gap: 2,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  modalSheet: {
+    maxHeight: "88%",
+    backgroundColor: Colors.surface,
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    overflow: "hidden",
+  },
+  modalContent: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    gap: Spacing.md,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  modalFieldGroup: {
+    gap: Spacing.xs,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    fontSize: 16,
+    color: Colors.text.primary,
+  },
+  typeRow: {
+    gap: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  typeChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.pill,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  typeChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  modalError: {
+    marginTop: Spacing.xs,
+  },
+  modalSaveButton: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    backgroundColor: Colors.primary,
   },
   emptyCard: {
     alignItems: "center",

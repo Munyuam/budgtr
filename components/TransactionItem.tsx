@@ -55,6 +55,23 @@ export const TransactionItem = ({
     });
   };
 
+  const formatCompact = (value: number) => {
+    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+    if (value >= 1000) return `${Math.round(value / 1000)}k`;
+    return Math.round(value).toLocaleString();
+  };
+
+  const budget = transaction.budget_allocated || 0;
+  const savings = transaction.savings_allocated || 0;
+  const investments = transaction.investment_allocated || 0;
+  const left = Math.max(0, transaction.amount - budget - savings - investments);
+  const allocationParts = [
+    budget > 0 ? `B ${formatCompact(budget)}` : null,
+    savings > 0 ? `S ${formatCompact(savings)}` : null,
+    investments > 0 ? `I ${formatCompact(investments)}` : null,
+    left > 0 ? `L ${formatCompact(left)}` : null,
+  ].filter(Boolean);
+
   return (
     <TouchableOpacity
       style={styles.container}
@@ -66,17 +83,30 @@ export const TransactionItem = ({
       </View>
 
       <View style={styles.content}>
-        <Body size="md" weight="semibold" color={Colors.text.primary}>
+        <Body size="md" weight="semibold" color={Colors.text.primary} numberOfLines={1}>
           {transaction.label}
         </Body>
-        <Label color={Colors.text.secondary}>{transaction.category}</Label>
+        <Label color={Colors.text.secondary} numberOfLines={1}>
+          {transaction.category}
+        </Label>
       </View>
 
       <View style={styles.amountContainer}>
-        <Body size="md" weight="semibold" color={amountColor}>
+        <Body size="md" weight="semibold" color={amountColor} numberOfLines={1}>
           {amountPrefix}MWK {transaction.amount.toLocaleString()}
         </Body>
-        <Label color={Colors.text.light}>{formatDate(transaction.transaction_date)}</Label>
+        <Label color={Colors.text.light} numberOfLines={1}>
+          {formatDate(transaction.transaction_date)}
+        </Label>
+        {transaction.type === "income" && allocationParts.length > 0 ? (
+          <Label
+            color={Colors.text.secondary}
+            style={styles.allocationText}
+            numberOfLines={1}
+          >
+            {allocationParts.join(" · ")}
+          </Label>
+        ) : null}
       </View>
     </TouchableOpacity>
   );

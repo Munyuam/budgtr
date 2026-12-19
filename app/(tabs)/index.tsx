@@ -156,28 +156,62 @@ export default function DashboardScreen() {
     const income = scopedData.filter((t) => t.type === "income");
     const expenses = scopedData.filter((t) => t.type === "expense");
 
-    const totalIncome = income.reduce((sum, t) => sum + t.amount, 0);
-    const totalExpenses = expenses.reduce((sum, t) => sum + t.amount, 0);
+    const totalIncome = income.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const totalExpenses = expenses.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const incomeIds = income.map((t: any) => t.id);
+    let allocatedTotal = 0;
+    if (incomeIds.length > 0) {
+      const { data: allocRows } = await supabase
+        .from("bgtr_income_allocations")
+        .select("amount")
+        .in("income_id", incomeIds);
+      (allocRows || []).forEach((row: any) => { allocatedTotal += Number(row.amount) || 0; });
+    }
 
     setTotalIncome(totalIncome);
     setTotalExpenses(totalExpenses);
-    setTotalBalance(totalIncome - totalExpenses);
+    setTotalBalance(totalIncome - allocatedTotal - totalExpenses);
 
-    // update recent transactions
+    // update recent transactions (include allocation info for income remaining)
+    const recentRows = sortedData.slice(0, 5);
+    const recentIncomeIds = recentRows.filter((r: any) => r.type === "income").map((r: any) => r.id);
+    const allocByIncome: Record<string, { savings: number; investments: number; budgets: number }> = {};
+    if (recentIncomeIds.length > 0) {
+      const { data: allocRows } = await supabase
+        .from("bgtr_income_allocations")
+        .select("income_id, amount, goal_id, investment_id, budget_id")
+        .in("income_id", recentIncomeIds);
+      (allocRows || []).forEach((row: any) => {
+        if (!row.income_id) return;
+        allocByIncome[row.income_id] = allocByIncome[row.income_id] || { savings: 0, investments: 0, budgets: 0 };
+        const amt = Number(row.amount) || 0;
+        if (row.goal_id) allocByIncome[row.income_id].savings += amt;
+        else if (row.investment_id) allocByIncome[row.income_id].investments += amt;
+        else if (row.budget_id) allocByIncome[row.income_id].budgets += amt;
+      });
+    }
+
     setRecentTransactions(
-      sortedData.slice(0, 5).map((row: any) => ({
-        id: row.id,
-        label: row.description || "Transaction",
-        category: row.bgtr_categories?.name || "Uncategorized",
-        amount: row.amount,
-        type: row.type,
-        date: row.transaction_date.split("T")[0],
-        transaction_date: row.transaction_date,
-        color:
-          row.type === "income"
-            ? Colors.status.success
-            : Colors.status.danger,
-      })),
+      recentRows.map((row: any) => {
+        const alloc = allocByIncome[row.id] || { savings: 0, investments: 0, budgets: 0 };
+        return {
+          id: row.id,
+          label: row.description || "Transaction",
+          category: row.bgtr_categories?.name || "Uncategorized",
+          amount: row.amount,
+          type: row.type,
+          date: row.transaction_date.split("T")[0],
+          transaction_date: row.transaction_date,
+          savings_allocated: alloc.savings,
+          investment_allocated: alloc.investments,
+          budget_allocated: alloc.budgets,
+          color:
+            row.type === "income"
+              ? Colors.status.success
+              : Colors.status.danger,
+        };
+      }),
     ); // Get the last 5 transactions
 
     setLoading(false);

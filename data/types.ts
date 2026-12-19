@@ -7,8 +7,12 @@ export type Transaction = {
   date: string;
   transaction_date: string;
   account_id?: string;
+  budget_id?: string | null;
   icon?: string;
   color?: string;
+  savings_allocated?: number;
+  investment_allocated?: number;
+  budget_allocated?: number;
 };
 
 export type Account = {

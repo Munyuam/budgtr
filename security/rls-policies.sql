@@ -23,7 +23,9 @@ begin
     'bgtr_budgets',
     'bgtr_savings_goals',
     'bgtr_savings_contributions',
-    'bgtr_investments'
+    'bgtr_investments',
+    'bgtr_investment_contributions',
+    'bgtr_income_allocations'
   ]
   loop
     execute format('alter table public.%I enable row level security', t);

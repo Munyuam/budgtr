@@ -159,9 +159,12 @@ export const styles = StyleSheet.create({
   },
   investmentContent: {
     flex: 1,
+    minWidth: 0,
   },
   investmentRight: {
     alignItems: "flex-end",
+    maxWidth: "38%",
+    minWidth: 0,
     gap: 4,
   },
   typeBadge: {
@@ -177,12 +180,16 @@ export const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalCard: {
+    maxHeight: "88%",
     backgroundColor: Colors.background,
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing["3xl"],
+    overflow: "hidden",
+  },
+  modalScrollContent: {
+    paddingBottom: Spacing.xl,
   },
   modalHeader: {
     flexDirection: "row",
@@ -216,10 +223,11 @@ export const styles = StyleSheet.create({
     alignItems: "center",
   },
   typeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
     marginTop: Spacing.sm,
+  },
+  typeRowContent: {
+    gap: Spacing.sm,
+    paddingRight: Spacing.md,
   },
   typeBtn: {
     paddingVertical: Spacing.sm,

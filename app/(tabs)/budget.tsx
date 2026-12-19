@@ -2,6 +2,7 @@ import { Body, Heading, Label } from "@/components/Text";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Colors, Shadows, Spacing } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useState, useEffect, useCallback } from "react";
 import {
   ActivityIndicator,
@@ -14,6 +15,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
+import { fetchAccounts, formatAccountName, pickDefaultAccount } from "@/lib/accounts";
+import { autoFundBudgetFromExistingIncomes } from "@/lib/allocations";
 import { styles } from "@/styles/budget.styles";
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>["name"];
@@ -76,12 +79,23 @@ const BudgetCard = ({ budget, onToggleStatus }: BudgetCardProps) => {
           </View>
           <View>
             <Body size="md" weight="semibold">
-              {budget.categoryName}
+              {budget.displayName || budget.categoryName}
             </Body>
+            {budget.displayName && budget.displayName !== budget.categoryName ? (
+              <Label color={Colors.text.secondary}>{budget.categoryName}</Label>
+            ) : null}
             <Label color={Colors.text.secondary}>
               MWK {budget.spent.toLocaleString()} of MWK{" "}
               {budget.budgeted.toLocaleString()}
             </Label>
+            <Label color={Colors.text.light} style={{ marginTop: 2 }}>
+              Funded MWK {(budget.funded || 0).toLocaleString()} • Unfunded MWK {(budget.unfunded || 0).toLocaleString()}
+            </Label>
+            {(budget.accountName || budget.incomeTypeName || budget.linkedIncomeLabel) ? (
+              <Label color={Colors.text.light} style={{ marginTop: 2 }}>
+                {[budget.accountName ? `Acct: ${budget.accountName}` : null, budget.incomeTypeName ? `Income: ${budget.incomeTypeName}` : null, budget.linkedIncomeLabel ? `Linked: ${budget.linkedIncomeLabel}` : null].filter(Boolean).join(" • ")}
+              </Label>
+            ) : null}
           </View>
         </View>
         <View
@@ -163,6 +177,18 @@ export default function BudgetScreen() {
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");
 
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState<any>(null);
+  const [accountDropdownOpen, setAccountDropdownOpen] = useState(false);
+  const [incomeCategories, setIncomeCategories] = useState<any[]>([]);
+  const [selectedIncomeCategory, setSelectedIncomeCategory] = useState<any>(null);
+  const [incomeCategoryDropdownOpen, setIncomeCategoryDropdownOpen] = useState(false);
+  const [accountsById, setAccountsById] = useState<Record<string, string>>({});
+  const [incomeCategoryNameById, setIncomeCategoryNameById] = useState<Record<string, string>>({});
+  const [linkedIncomeByBudget, setLinkedIncomeByBudget] = useState<Record<string, string>>({});
+  const [fundedByBudget, setFundedByBudget] = useState<Record<string, number>>({});
+  const [budgetName, setBudgetName] = useState("");
+
   const fetchCategories = useCallback(async () => {
     const { data, error } = await supabase
       .from("bgtr_categories")
@@ -180,6 +206,27 @@ export default function BudgetScreen() {
   useEffect(() => {
     fetchCategories();
   }, [fetchCategories]);
+
+  const loadBudgetFormData = useCallback(async () => {
+    if (!user) return;
+    const [acctData, incomeCatRes] = await Promise.all([
+      fetchAccounts(user.id),
+      supabase.from("bgtr_categories").select("id, name").eq("type", "income"),
+    ]);
+    setAccounts(acctData);
+    setSelectedAccount((prev: any) => prev ?? pickDefaultAccount(acctData));
+    setIncomeCategories(incomeCatRes.data || []);
+    const acctMap: Record<string, string> = {};
+    acctData.forEach((a: any) => { acctMap[a.id] = formatAccountName(a.name); });
+    setAccountsById(acctMap);
+    const catMap: Record<string, string> = {};
+    (incomeCatRes.data || []).forEach((c: any) => { catMap[c.id] = c.name; });
+    setIncomeCategoryNameById(catMap);
+  }, [user]);
+
+  useEffect(() => {
+    loadBudgetFormData();
+  }, [loadBudgetFormData]);
 
   // Default to the first category once categories load, if nothing selected yet
   useEffect(() => {
@@ -213,6 +260,56 @@ export default function BudgetScreen() {
     }
 
     setBudgets(data || []);
+
+    // Linked income (latest per budget) for card display + funded totals
+    const budgetIds = (data || []).map((b: any) => b.id).filter(Boolean);
+    if (budgetIds.length > 0) {
+      const [linkedRes, allocRes] = await Promise.all([
+        supabase
+          .from("bgtr_income_allocations")
+          .select("budget_id, amount, income_id, created_at")
+          .eq("user_id", user.id)
+          .in("budget_id", budgetIds)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("bgtr_income_allocations")
+          .select("budget_id, amount")
+          .eq("user_id", user.id)
+          .in("budget_id", budgetIds),
+      ]);
+
+      const fundedMap: Record<string, number> = {};
+      (allocRes.data || []).forEach((row: any) => {
+        if (!row.budget_id) return;
+        fundedMap[row.budget_id] = (fundedMap[row.budget_id] || 0) + (Number(row.amount) || 0);
+      });
+      setFundedByBudget(fundedMap);
+
+      const latestByBudget: Record<string, any> = {};
+      (linkedRes.data || []).forEach((row: any) => {
+        if (row.budget_id && !latestByBudget[row.budget_id]) latestByBudget[row.budget_id] = row;
+      });
+      const incomeIds = Array.from(new Set(Object.values(latestByBudget).map((r: any) => r.income_id).filter(Boolean)));
+      let incomeById: Record<string, any> = {};
+      if (incomeIds.length > 0) {
+        const { data: incomes } = await supabase
+          .from("bgtr_transactions")
+          .select("id, amount, description, transaction_date")
+          .in("id", incomeIds);
+        (incomes || []).forEach((row: any) => { incomeById[row.id] = row; });
+      }
+      const map: Record<string, string> = {};
+      Object.entries(latestByBudget).forEach(([budgetId, alloc]: any) => {
+        const income = incomeById[alloc.income_id];
+        const label = income?.description || "Income";
+        const amt = Number(income?.amount) || 0;
+        map[budgetId] = `${label} (MWK ${amt.toLocaleString()})`;
+      });
+      setLinkedIncomeByBudget(map);
+    } else {
+      setLinkedIncomeByBudget({});
+      setFundedByBudget({});
+    }
 
     // Sum this month's expenses per category so "spent" reflects transactions.
     const now = new Date();
@@ -274,11 +371,18 @@ export default function BudgetScreen() {
     }
     if (!user) return;
 
-    const { error } = await supabase.from("bgtr_budgets").insert({
-      user_id: user.id,
-      category_id: budgetCategoryId,
-      budgeted_amount: amountValue,
-    });
+    const { data: inserted, error } = await supabase
+      .from("bgtr_budgets")
+      .insert({
+        user_id: user.id,
+        category_id: budgetCategoryId,
+        account_id: selectedAccount?.id ?? null,
+        income_category_id: selectedIncomeCategory?.id ?? null,
+        budgeted_amount: amountValue,
+        name: budgetName.trim() || null,
+      })
+      .select("id")
+      .single();
 
     if (error) {
       console.error("Error adding budget:", error);
@@ -286,14 +390,28 @@ export default function BudgetScreen() {
       return;
     }
 
+    if (inserted?.id && selectedIncomeCategory?.id) {
+      await autoFundBudgetFromExistingIncomes({
+        userId: user.id,
+        budgetId: String(inserted.id),
+        incomeCategoryId: String(selectedIncomeCategory.id),
+        budgetedAmount: amountValue,
+      });
+    }
+
     await fetchBudgets();
     setAddBudgetVisible(false);
     setBudgetAmount("");
     setBudgetCategory(expenseCategories[0]?.name || "");
     setBudgetCategoryId(expenseCategories[0]?.id || null);
+    setSelectedAccount(pickDefaultAccount(accounts));
+    setSelectedIncomeCategory(null);
+    setBudgetName("");
     setBudgetError("");
     setCategoryDropdownOpen(false);
     setCategorySearch("");
+    setAccountDropdownOpen(false);
+    setIncomeCategoryDropdownOpen(false);
   };
 
   const updateBudgetStatus = async (
@@ -324,13 +442,21 @@ export default function BudgetScreen() {
     .map((b) => {
       const cat = expenseCategories.find((c) => c.id === b.category_id);
       const isInactive = b.status === "inactive";
+      const budgeted = Number(b.budgeted_amount) || 0;
+      const funded = fundedByBudget[b.id] || 0;
       return {
         ...b,
         categoryName: cat?.name || "Other",
-        budgeted: b.budgeted_amount,
+        displayName: b.name?.trim() || cat?.name || "Other",
+        budgeted,
+        funded,
+        unfunded: Math.max(0, budgeted - funded),
         spent: isInactive
-          ? b.budgeted_amount
+          ? budgeted
           : (spentByCategory[b.category_id] ?? b.spent ?? 0),
+        accountName: b.account_id ? accountsById[b.account_id] || null : null,
+        incomeTypeName: b.income_category_id ? incomeCategoryNameById[b.income_category_id] || null : null,
+        linkedIncomeLabel: linkedIncomeByBudget[b.id] || null,
       };
     })
     .sort((a, b) => {
@@ -460,11 +586,16 @@ export default function BudgetScreen() {
             By Category
           </Heading>
           {sortedBudgets.map((budget) => (
-            <BudgetCard
+            <TouchableOpacity
               key={budget.id}
-              budget={budget}
-              onToggleStatus={updateBudgetStatus}
-            />
+              activeOpacity={0.8}
+              onPress={() => router.push({ pathname: "/budget/[id]", params: { id: budget.id } })}
+            >
+              <BudgetCard
+                budget={budget}
+                onToggleStatus={updateBudgetStatus}
+              />
+            </TouchableOpacity>
           ))}
           {budgets.length === 0 && (
             <View style={{ padding: Spacing.lg, alignItems: "center" }}>
@@ -504,6 +635,21 @@ export default function BudgetScreen() {
                   <Ionicons name="close" size={24} color={Colors.text.primary} />
                 </TouchableOpacity>
               </View>
+
+              <Label
+                weight="semibold"
+                color={Colors.text.primary}
+                style={styles.modalFieldLabel}
+              >
+                Budget name <Label color={Colors.text.light}>(optional)</Label>
+              </Label>
+              <TextInput
+                style={styles.modalInput}
+                placeholder="e.g. Rent - March, Groceries home"
+                placeholderTextColor={Colors.text.light}
+                value={budgetName}
+                onChangeText={setBudgetName}
+              />
 
               <Label
                 weight="semibold"
@@ -590,6 +736,119 @@ export default function BudgetScreen() {
                             size="sm"
                             weight={isSelected ? "semibold" : "regular"}
                           >
+                            {cat.name}
+                          </Body>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              <Label
+                weight="semibold"
+                color={Colors.text.primary}
+                style={styles.modalFieldLabel}
+              >
+                Account <Label color={Colors.text.light}>(optional)</Label>
+              </Label>
+              <TouchableOpacity
+                style={styles.dropdownTrigger}
+                onPress={() => {
+                  setAccountDropdownOpen((prev) => !prev);
+                  setCategoryDropdownOpen(false);
+                  setIncomeCategoryDropdownOpen(false);
+                }}
+              >
+                <View style={styles.dropdownTriggerLeft}>
+                  <Ionicons name="wallet-outline" size={18} color={Colors.primary} />
+                  <Body size="md">
+                    {selectedAccount ? formatAccountName(selectedAccount.name) : "Select account"}
+                  </Body>
+                </View>
+                <Ionicons
+                  name={accountDropdownOpen ? "chevron-up" : "chevron-down"}
+                  size={18}
+                  color={Colors.text.secondary}
+                />
+              </TouchableOpacity>
+              {accountDropdownOpen && (
+                <View style={styles.dropdownPanel}>
+                  <ScrollView style={styles.dropdownList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                    {accounts.map((account) => {
+                      const isSelected = selectedAccount?.id === account.id;
+                      return (
+                        <TouchableOpacity
+                          key={account.id}
+                          style={[styles.dropdownItem, isSelected && styles.dropdownItemActive]}
+                          onPress={() => {
+                            setSelectedAccount(account);
+                            setAccountDropdownOpen(false);
+                          }}
+                        >
+                          <Ionicons name="wallet-outline" size={16} color={Colors.primary} />
+                          <Body size="sm" weight={isSelected ? "semibold" : "regular"}>
+                            {formatAccountName(account.name)}
+                          </Body>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              <Label
+                weight="semibold"
+                color={Colors.text.primary}
+                style={styles.modalFieldLabel}
+              >
+                Income type <Label color={Colors.text.light}>(optional)</Label>
+              </Label>
+              <TouchableOpacity
+                style={styles.dropdownTrigger}
+                onPress={() => {
+                  setIncomeCategoryDropdownOpen((prev) => !prev);
+                  setCategoryDropdownOpen(false);
+                  setAccountDropdownOpen(false);
+                }}
+              >
+                <View style={styles.dropdownTriggerLeft}>
+                  <Ionicons name="cash-outline" size={18} color={Colors.status.success} />
+                  <Body size="md">
+                    {selectedIncomeCategory ? selectedIncomeCategory.name : "Select income type"}
+                  </Body>
+                </View>
+                <Ionicons
+                  name={incomeCategoryDropdownOpen ? "chevron-up" : "chevron-down"}
+                  size={18}
+                  color={Colors.text.secondary}
+                />
+              </TouchableOpacity>
+              {incomeCategoryDropdownOpen && (
+                <View style={styles.dropdownPanel}>
+                  <ScrollView style={styles.dropdownList} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                    <TouchableOpacity
+                      style={[styles.dropdownItem, !selectedIncomeCategory && styles.dropdownItemActive]}
+                      onPress={() => {
+                        setSelectedIncomeCategory(null);
+                        setIncomeCategoryDropdownOpen(false);
+                      }}
+                    >
+                      <Body size="sm" weight={!selectedIncomeCategory ? "semibold" : "regular"}>None</Body>
+                    </TouchableOpacity>
+                    {incomeCategories.map((cat) => {
+                      const isSelected = selectedIncomeCategory?.id === cat.id;
+                      return (
+                        <TouchableOpacity
+                          key={cat.id}
+                          style={[styles.dropdownItem, isSelected && styles.dropdownItemActive]}
+                          onPress={() => {
+                            setSelectedIncomeCategory(cat);
+                            setIncomeCategoryDropdownOpen(false);
+                          }}
+                        >
+                          <Ionicons name="pricetag-outline" size={16} color={Colors.status.success} />
+                          <Body size="sm" weight={isSelected ? "semibold" : "regular"}>
                             {cat.name}
                           </Body>
                         </TouchableOpacity>

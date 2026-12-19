@@ -21,8 +21,16 @@ export const transactionItemStyles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minWidth: 0,
   },
   amountContainer: {
     alignItems: "flex-end",
+    maxWidth: "45%",
+    minWidth: 0,
+    flexShrink: 1,
+  },
+  allocationText: {
+    marginTop: 2,
+    textAlign: "right",
   },
 });

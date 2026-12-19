@@ -174,11 +174,34 @@ export default function TransactionsScreen() {
       );
     });
 
+    const incomeIds = sortedRows
+      .filter((row) => row.type === "income")
+      .map((row) => row.id);
+
+    const allocationsByIncome: Record<string, { savings: number; investments: number; budgets: number }> = {};
+    if (incomeIds.length > 0) {
+      const { data: allocRows } = await supabase
+        .from("bgtr_income_allocations")
+        .select("income_id, amount, goal_id, investment_id, budget_id")
+        .in("income_id", incomeIds);
+
+      (allocRows || []).forEach((row: any) => {
+        const key = row.income_id;
+        if (!key) return;
+        allocationsByIncome[key] = allocationsByIncome[key] || { savings: 0, investments: 0, budgets: 0 };
+        const amt = Number(row.amount) || 0;
+        if (row.goal_id) allocationsByIncome[key].savings += amt;
+        else if (row.investment_id) allocationsByIncome[key].investments += amt;
+        else if (row.budget_id) allocationsByIncome[key].budgets += amt;
+      });
+    }
+
     const formatted: Transaction[] = sortedRows.map(row => {
       if (row.type === "income") income += row.amount;
       if (row.type === "expense") expenses += row.amount;
 
       const dateStr = row.transaction_date.split("T")[0];
+      const alloc = allocationsByIncome[row.id] || { savings: 0, investments: 0, budgets: 0 };
 
       return {
         id: row.id,
@@ -189,6 +212,10 @@ export default function TransactionsScreen() {
         date: dateStr,
         transaction_date: row.transaction_date,
         account_id: row.account_id,
+        budget_id: row.budget_id ?? null,
+        savings_allocated: alloc.savings,
+        investment_allocated: alloc.investments,
+        budget_allocated: alloc.budgets,
         color:
           row.type === "income"
             ? Colors.status.success

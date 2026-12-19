@@ -10,18 +10,22 @@ export const editTransactionModalStyles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.lg,
+    padding: Spacing.md,
   },
   card: {
     width: "100%",
-    maxWidth: 440,
-    maxHeight: "90%",
+    maxWidth: 400,
+    maxHeight: "88%",
     backgroundColor: Colors.surface,
     borderRadius: BorderRadius.lg,
     ...Shadows.lg,
   },
   scrollContent: {
-    padding: Spacing["2xl"],
+    padding: Spacing.lg,
+  },
+  headerText: {
+    flexShrink: 1,
+    minWidth: 0,
   },
   headerRow: {
     flexDirection: "row",
@@ -79,7 +83,7 @@ export const editTransactionModalStyles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   fieldGroup: {
-    marginTop: Spacing.md,
+    marginTop: Spacing.sm,
     gap: Spacing.xs,
   },
   input: {
@@ -87,13 +91,13 @@ export const editTransactionModalStyles = StyleSheet.create({
     borderColor: Colors.border,
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
+    paddingVertical: Spacing.sm,
     fontSize: 16,
     color: Colors.text.primary,
     fontFamily: "Inter_400Regular",
   },
   noteInput: {
-    minHeight: 88,
+    minHeight: 72,
     textAlignVertical: "top",
   },
   typeBadge: {
@@ -106,11 +110,11 @@ export const editTransactionModalStyles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     gap: Spacing.sm,
-    marginTop: Spacing.xl,
+    marginTop: Spacing.lg,
   },
   button: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BorderRadius.md,
@@ -128,6 +132,11 @@ export const editTransactionModalStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    minWidth: 0,
+    gap: Spacing.sm,
+  },
+  accountName: {
+    flexShrink: 1,
   },
   accountDropdownPanel: {
     marginTop: Spacing.sm,

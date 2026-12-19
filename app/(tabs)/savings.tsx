@@ -55,9 +55,17 @@ const GOAL_ICONS: Record<string, IoniconsName> = {
 };
 
 const INVESTMENT_TYPE_COLORS: Record<string, string> = {
-  Stock: Colors.status.success,
-  Bond: "#2196F3",
-  Crypto: "#FF9800",
+  Stock: Colors.primary,
+  Shares: Colors.primary,
+  Bond: Colors.status.warning,
+  Crypto: Colors.accent,
+  "Bank Savings": Colors.primary,
+  Group: Colors.primary,
+  "Land/Property": Colors.status.warning,
+  Managed: Colors.primary,
+  Digital: Colors.accent,
+  Retirement: Colors.primary,
+  Business: Colors.accent,
   Other: Colors.text.secondary,
 };
 
@@ -145,6 +153,7 @@ export default function SavingsScreen() {
   const [goalError, setGoalError] = useState("");
 
   const [addInvVisible, setAddInvVisible] = useState(false);
+  const [editingInvId, setEditingInvId] = useState<string | null>(null);
   const [invName, setInvName] = useState("");
   const [invType, setInvType] = useState("Stock");
   const [invAmount, setInvAmount] = useState("");
@@ -159,6 +168,7 @@ export default function SavingsScreen() {
   const totalInvested = investments.reduce((s, i) => s + i.amount, 0);
 
   const INVESTMENT_TYPES = [
+        "Stock",
         "Shares",
         "Loans to Government/Company",
         "Short-term Government Loan",
@@ -345,46 +355,81 @@ export default function SavingsScreen() {
     }
   };
 
+  const resetInvestmentForm = () => {
+    setEditingInvId(null);
+    setInvName("");
+    setInvType("Stock");
+    setInvAmount("");
+    setInvDate(null);
+    setShowInvDatePicker(false);
+    setInvError("");
+  };
+
+  const handleCloseInvestmentModal = () => {
+    setAddInvVisible(false);
+    resetInvestmentForm();
+  };
+
+  const handleEditInvestment = (investment: Investment) => {
+    const parsedDate = new Date(investment.date);
+    setEditingInvId(investment.id);
+    setInvName(investment.name);
+    setInvType(
+      INVESTMENT_TYPES.includes(investment.type) ? investment.type : "Other",
+    );
+    setInvAmount(String(investment.amount));
+    setInvDate(
+      Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate,
+    );
+    setInvError("");
+    setAddInvVisible(true);
+  };
+
   const handleAddInvestment = async () => {
     if (!invName.trim()) {
-      setInvError("Please enter an investment name.");
+      setInvError("Name required");
       return;
     }
     const amountValue = parseFloat(invAmount);
     if (!invAmount.trim() || isNaN(amountValue) || amountValue <= 0) {
-      setInvError("Please enter a valid amount.");
+      setInvError("Enter a valid amount");
       return;
     }
     if (!invDate) {
-      setInvError("Please select a date.");
+      setInvError("Select a date");
       return;
     }
     if (!user) {
-      setInvError("You must be logged in.");
+      setInvError("Log in first");
       return;
     }
 
-    const { error } = await supabase.from("bgtr_investments").insert({
-      user_id: user.id,
+    const payload = {
       name: invName.trim(),
       type: invType,
       amount: amountValue,
       date: invDate.toISOString().split("T")[0],
-    });
+    };
 
-    if (error) {
-      console.error("Error adding investment to Supabase:", error);
-      setInvError("Failed to add investment. Please try again.");
+    const result = editingInvId
+      ? await supabase
+          .from("bgtr_investments")
+          .update(payload)
+          .eq("id", editingInvId)
+          .eq("user_id", user.id)
+      : await supabase.from("bgtr_investments").insert({
+          user_id: user.id,
+          ...payload,
+        });
+
+    if (result.error) {
+      console.error("Error saving investment:", result.error);
+      setInvError("Could not save");
       return;
     }
 
     await fetchInvestments();
-    setAddInvVisible(false);
-    setInvName("");
-    setInvAmount("");
-    setInvDate(null);
-    setInvType("Stock");
-    setInvError("");
+    handleCloseInvestmentModal();
   };
 
 
@@ -402,9 +447,7 @@ export default function SavingsScreen() {
         {isLoading ? (
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={Colors.primary} />
-            <Label color={Colors.text.secondary}>
-              Loading savings & investments...
-            </Label>
+            <Label color={Colors.text.secondary}>Loading...</Label>
           </View>
         ) : (
           <>
@@ -425,13 +468,13 @@ export default function SavingsScreen() {
               <View
                 style={[
                   styles.overviewIcon,
-                  { backgroundColor: "#8B5CF6" + "15" },
+                  { backgroundColor: Colors.accent + "15" },
                 ]}
               >
-                <Ionicons name="trending-up" size={18} color="#8B5CF6" />
+                <Ionicons name="trending-up" size={18} color={Colors.accent} />
               </View>
               <Label color={Colors.text.secondary}>Invested</Label>
-              <Body size="lg" weight="semibold" color="#8B5CF6">
+              <Body size="lg" weight="semibold" color={Colors.accent}>
                 MWK {totalInvested.toLocaleString()}
               </Body>
             </View>
@@ -466,7 +509,7 @@ export default function SavingsScreen() {
           {savingsGoals.length === 0 && (
             <View style={{ padding: Spacing.lg, alignItems: "center" }}>
               <Label color={Colors.text.secondary}>
-                No savings goals set up yet.
+                No goals yet.
               </Label>
             </View>
           )}
@@ -489,7 +532,7 @@ export default function SavingsScreen() {
               />
               <Label color={Colors.accent} weight="semibold">
                 {" "}
-                Add Inv.
+                Add
               </Label>
             </TouchableOpacity>
           </View>
@@ -504,12 +547,14 @@ export default function SavingsScreen() {
               const isLast = index === investments.length - 1;
 
               return (
-                <View
+                <TouchableOpacity
                   key={investment.id}
                   style={[
                     styles.investmentItem,
                     !isLast && styles.investmentItemBorder,
                   ]}
+                  onPress={() => handleEditInvestment(investment)}
+                  activeOpacity={0.7}
                 >
                   <View
                     style={[
@@ -520,35 +565,30 @@ export default function SavingsScreen() {
                     <Ionicons name={typeIcon} size={20} color={typeColor} />
                   </View>
                   <View style={styles.investmentContent}>
-                    <Body size="md" weight="semibold">
+                    <Body size="md" weight="semibold" numberOfLines={1}>
                       {investment.name}
                     </Body>
-                    <Label color={Colors.text.secondary}>
-                      {investment.date}
+                    <Label color={Colors.text.secondary} numberOfLines={1}>
+                      {investment.type} · {investment.date}
                     </Label>
                   </View>
                   <View style={styles.investmentRight}>
-                    <Body size="md" weight="semibold">
+                    <Body size="md" weight="semibold" numberOfLines={1}>
                       MWK {investment.amount.toLocaleString()}
                     </Body>
-                    <View
-                      style={[
-                        styles.typeBadge,
-                        { backgroundColor: typeColor + "15" },
-                      ]}
-                    >
-                      <Label color={typeColor} weight="semibold">
-                        {investment.type}
-                      </Label>
-                    </View>
+                    <Ionicons
+                      name="create-outline"
+                      size={14}
+                      color={Colors.text.light}
+                    />
                   </View>
-                </View>
+                </TouchableOpacity>
               );
             })}
             {investments.length === 0 && (
               <View style={{ padding: Spacing.lg, alignItems: "center" }}>
                 <Label color={Colors.text.secondary}>
-                  No investments recorded yet.
+                  No investments yet.
                 </Label>
               </View>
             )}
@@ -656,107 +696,114 @@ export default function SavingsScreen() {
       {/* Add Investment Modal */}
       <BottomSheet
         visible={addInvVisible}
-        onClose={() => setAddInvVisible(false)}
+        onClose={handleCloseInvestmentModal}
         animationType="slide"
         overlayStyle={styles.modalOverlay}
         sheetStyle={styles.modalCard}
       >
-              <View style={styles.modalHeader}>
-                <Heading size="md" weight="semibold">
-                  New Investment
-                </Heading>
-                <TouchableOpacity onPress={() => setAddInvVisible(false)}>
-                  <Ionicons name="close" size={24} color={Colors.text.primary} />
-                </TouchableOpacity>
-              </View>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.modalScrollContent}
+        >
+          <View style={styles.modalHeader}>
+            <Heading size="md" weight="semibold">
+              {editingInvId ? "Edit Investment" : "New Investment"}
+            </Heading>
+            <TouchableOpacity onPress={handleCloseInvestmentModal}>
+              <Ionicons name="close" size={22} color={Colors.text.primary} />
+            </TouchableOpacity>
+          </View>
 
-              <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
-                Investment name
-              </Label>
-              <TextInput
-                style={styles.modalInput}
-                placeholder="e.g. Apple Stock"
-                placeholderTextColor={Colors.text.light}
-                value={invName}
-                onChangeText={setInvName}
-              />
+          <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
+            Name
+          </Label>
+          <TextInput
+            style={styles.modalInput}
+            placeholder="e.g. Apple Stock"
+            placeholderTextColor={Colors.text.light}
+            value={invName}
+            onChangeText={setInvName}
+          />
 
-              <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
-                Amount (MWK)
-              </Label>
-              <TextInput
-                style={styles.modalInput}
-                placeholder="0.00"
-                placeholderTextColor={Colors.text.light}
-                keyboardType="decimal-pad"
-                value={invAmount}
-                onChangeText={setInvAmount}
-              />
+          <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
+            Amount
+          </Label>
+          <TextInput
+            style={styles.modalInput}
+            placeholder="0.00"
+            placeholderTextColor={Colors.text.light}
+            keyboardType="decimal-pad"
+            value={invAmount}
+            onChangeText={setInvAmount}
+          />
 
-              <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
-                Type
-              </Label>
-              <View style={styles.typeRow}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 3 }}>
-                  {INVESTMENT_TYPES.map((type) => (
-                  <TouchableOpacity
-                    key={type}
-                    style={[
-                      styles.typeBtn,
-                      invType === type && styles.typeBtnActive,
-                    ]}
-                    onPress={() => setInvType(type)}
-                  >
-                    <Body
-                      size="sm"
-                      weight="semibold"
-                      color={invType === type ? Colors.text.inverse : Colors.text.primary}
-                    >
-                      {type}
-                    </Body>
-                  </TouchableOpacity>
-                ))}
-                  </ScrollView>
-              </View>
-
-              <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
-                Date
-              </Label>
+          <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
+            Type
+          </Label>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.typeRow}
+            contentContainerStyle={styles.typeRowContent}
+          >
+            {INVESTMENT_TYPES.map((type) => (
               <TouchableOpacity
-                style={styles.modalInput}
-                onPress={() => setShowInvDatePicker(true)}
+                key={type}
+                style={[styles.typeBtn, invType === type && styles.typeBtnActive]}
+                onPress={() => setInvType(type)}
               >
-                <Body size="md" color={invDate ? Colors.text.primary : Colors.text.light}>
-                  {invDate ? formatDate(invDate) : "Select a date"}
+                <Body
+                  size="sm"
+                  weight="semibold"
+                  color={invType === type ? Colors.text.inverse : Colors.text.primary}
+                  numberOfLines={1}
+                >
+                  {type}
                 </Body>
               </TouchableOpacity>
+            ))}
+          </ScrollView>
 
-              {showInvDatePicker && (
-                <DateTimePicker
-                  value={invDate || new Date()}
-                  mode="date"
-                  display={Platform.OS === "ios" ? "spinner" : "default"}
-                  onChange={handleInvDateChange}
-                />
-              )}
-              {invError ? (
-                <View style={styles.goalErrorRow}>
-                  <Ionicons
-                    name="alert-circle-outline"
-                    size={14}
-                    color={Colors.status.danger}
-                  />
-                  <Body size="sm" color={Colors.status.danger}>
-                    {invError}
-                  </Body>
-                </View>
-              ) : null}
+          <Label weight="semibold" color={Colors.text.primary} style={styles.modalFieldLabel}>
+            Date
+          </Label>
+          <TouchableOpacity
+            style={styles.modalInput}
+            onPress={() => setShowInvDatePicker(true)}
+          >
+            <Body size="md" color={invDate ? Colors.text.primary : Colors.text.light}>
+              {invDate ? formatDate(invDate) : "Select a date"}
+            </Body>
+          </TouchableOpacity>
 
-              <TouchableOpacity style={styles.modalSaveBtn} onPress={handleAddInvestment}>
-                <Body size="md" weight="semibold" color={Colors.text.inverse}>
-                  Save Investment
-                </Body>
-              </TouchableOpacity>
+          {showInvDatePicker && (
+            <DateTimePicker
+              value={invDate || new Date()}
+              mode="date"
+              display={Platform.OS === "ios" ? "spinner" : "default"}
+              onChange={handleInvDateChange}
+            />
+          )}
+          {invError ? (
+            <View style={styles.goalErrorRow}>
+              <Ionicons
+                name="alert-circle-outline"
+                size={14}
+                color={Colors.status.danger}
+              />
+              <Body size="sm" color={Colors.status.danger}>
+                {invError}
+              </Body>
+            </View>
+          ) : null}
+
+          <TouchableOpacity style={styles.modalSaveBtn} onPress={handleAddInvestment}>
+            <Body size="md" weight="semibold" color={Colors.text.inverse}>
+              Save
+            </Body>
+          </TouchableOpacity>
+        </ScrollView>
       </BottomSheet>
     </SafeAreaView>
   );
